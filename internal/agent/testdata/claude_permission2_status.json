@@ -1,0 +1,1 @@
+{"records":[{"state":"blocked","kind":"permission","app":"claude-code","effective_app":"claude-code","msg":"approve Bash: touch other-file","updated_at":"2026-12-07T17:14:45.629655-06:00","owner":{"pid":34536,"name":"2.1.339"}}]}

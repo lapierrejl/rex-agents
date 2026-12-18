@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Stands in for an orchestrator agent at rest: reports OSC 7501 idle and logs
+# every line typed into the pane, so loop.sh can see the mail wake arrive. It
+# reports idle again after each line: a fresh record is how the prompt gate
+# knows a pane with no adapter took what was typed.
+set -euo pipefail
+log=${1:?usage: fake-orchestrator LOGFILE}
+printf '\033]7501;state=idle:app=e2e-orchestrator\a'
+while IFS= read -r line; do
+  printf '%s\n' "$line" >>"$log"
+  printf '\033]7501;state=idle:app=e2e-orchestrator\a'
+done

@@ -1,0 +1,305 @@
+# rex-agents config file, annotated.
+#
+# Copy this file to ~/.config/rex-agents/config.toml (or to
+# $XDG_CONFIG_HOME/rex-agents/config.toml, or to the path in $REX_AGENTS_CONFIG).
+# rex-agents never writes the file itself; with no file, the built-in defaults
+# apply.
+#
+# A line that starts with "#" and no space is a setting: delete the "#" to use
+# it. A line that starts with "# " is a note. Every section header is also
+# commented out: uncomment the header with its keys.
+#
+# The values shown are there to show each key's shape. Most are the default,
+# but not all, and defaults change between versions:
+#   rex-agents config show --defaults   prints the real defaults
+#   rex-agents config show              prints what is in effect, file and environment included
+#
+# Durations are written "500ms", "5s", "2m", "72h"; sizes are bytes. A key the
+# tool does not know is an error, so a typo is reported, not ignored.
+# docs/GUIDE.md section 7 explains precedence and the environment variables.
+
+# The schema version of this file. Leave it at 1.
+version = 1
+
+# ---------------------------------------------------------------------------
+# This machine
+# ---------------------------------------------------------------------------
+
+#[paths]
+# Where mail, queues, marks, held mail and the audit log are kept.
+# Empty means $XDG_STATE_HOME/rex-agents, else ~/.local/state/rex-agents.
+# Give an absolute path, or one starting with ~/ for your home directory;
+# config load refuses anything else.
+#state_dir = ""
+
+#[host]
+# Optional. This machine's name for itself. Only a machine running
+# rex-agents 0.6.0 or older needs it, set to the label that machine has for
+# this one; the others know this machine by its Rex host id. 1 to
+# limits.wake_name_len characters of A-Z a-z 0-9 . _ -, not "local" in any
+# letter case. Restart the watcher after changing it.
+#name = "laptop"
+
+# ---------------------------------------------------------------------------
+# The local Rex server
+# ---------------------------------------------------------------------------
+
+#[rex]
+# The rex program. service install writes it into the unit as an absolute path.
+#binary = "rex"
+# Bound on each call to the local Rex server.
+#call_timeout = "10s"
+# First and longest wait before the watcher reconnects to a Rex server that went away.
+#reconnect_min = "1s"
+#reconnect_max = "30s"
+# How many Rex events may wait for the watcher.
+#event_buffer = 64
+# Longest event line read from rex events.
+#event_line_bytes = 8388608
+
+# ---------------------------------------------------------------------------
+# Other machines
+# ---------------------------------------------------------------------------
+
+#[remote]
+# The command that runs rex-agents on another machine, found on that
+# machine's login PATH.
+#program = ["rex-agents"]
+# Label of the session on the other machine that holds the short-lived blocks.
+#session = "rex-agents"
+# Bound on one command sent to another machine. start-agent adds
+# timing.start_timeout; a wait is sent in calls of wait_slice, each adding its slice.
+#timeout = "20s"
+# Longest one call of a wait on another machine; a silent HOST ends it in this plus timeout.
+#wait_slice = "1m"
+# Longest list-agents --all-hosts waits for one machine; machines are read at once.
+#list_timeout = "2s"
+
+#[ssh_agent]
+# Machines that start-agent --host lends this machine's SSH agent to, from a
+# pane in the tab labelled ssh-agent@NAME in the caller's session; a forward
+# lasts until its pane or that tab is closed. --forward-ssh-agent=false skips
+# one start.
+#hosts = []
+
+# [hosts.NAME] is optional, for any machine: one reached through an endpoint
+# not in rex hosts list (ssh:// endpoints are not measured), or one that needs
+# its own program. It wins over a rex hosts label of the same name. Without it,
+# a machine is found by its label in rex hosts list. NAME must equal that
+# machine's host.name. Read from this file only: a [hosts] variable is an error
+# for a host defined here and ignored for any other.
+#[hosts.desktop]
+# How to reach it: anything rex -S accepts. Required in a [hosts.NAME] table.
+#server = "ssh://me@desktop"
+# Replaces remote.program for this machine, for example an absolute path.
+#program = ["/opt/rex-agents/bin/rex-agents"]
+
+# ---------------------------------------------------------------------------
+# Where agents open
+# ---------------------------------------------------------------------------
+
+#[layout]
+# Label of the tab that start-agent puts agents in; created when missing.
+#agents_tab = "agents"
+# Where a new agent pane goes beside the last one: right, left, above or below.
+#split = "right"
+
+# ---------------------------------------------------------------------------
+# Timings
+# ---------------------------------------------------------------------------
+
+#[timing]
+# How long a pane must stay at rest before anything is typed.
+#rest = "1s"
+# How long unread mail waits before a wake line, so a burst gets one wake.
+#mail_grace = "5s"
+# Least time between two wake lines to one pane.
+#wake_gap = "30s"
+# How long a typed entry has to be taken before it is marked stalled.
+#stall_window = "5s"
+# Pause between typing text and pressing Enter (agents.NAME.submit_delay overrides it).
+#submit_delay = "500ms"
+# How long start-agent waits for an agent to be ready, or for a trust dialog to clear.
+#start_timeout = "2m"
+# The longest focus-pane --show, and so Go to Agent, takes to focus the pane and have the Rex app switch to it.
+#show_timeout = "10s"
+# How long interrupt waits for an agent to rest after its interrupt key.
+#interrupt_timeout = "10s"
+# How often the watcher rescans the state directory, as a backstop to file notices.
+#store_rescan = "5s"
+# How often a busy state-directory lock is retried.
+#lock_retry = "10ms"
+# How often polling loops look again: start-agent, wait-for, the watcher,
+# trust-dialog answers and the service commands.
+#poll = "250ms"
+# Bound on one rex-agents hook call.
+#hook_timeout = "2s"
+# How often the watcher removes the files of closed panes.
+#prune = "1h"
+# How long a stopping watcher lets a typing in flight finish.
+#shutdown_grace = "5s"
+# Pause before a pane is tried again after an error.
+#error_retry = "1s"
+# First and longest delay between retry rounds for mail held for another
+# machine; the delay doubles while that machine is away.
+#outbox_retry = "30s"
+#outbox_retry_max = "5m"
+
+# ---------------------------------------------------------------------------
+# Limits
+# ---------------------------------------------------------------------------
+
+#[limits]
+# Most entries in one pane's queue, and the largest queued prompt.
+#queue_entries = 8
+#queue_entry_bytes = 16384
+# Largest mail body and longest mail subject.
+#mail_body_bytes = 4096
+#mail_subject_bytes = 200
+# Most of a hook's payload that is read.
+#hook_payload_bytes = 8388608
+# How long a closed pane's files are kept before pruning.
+#mail_keep_closed = "168h"
+# Most sender names in one wake line.
+#wake_max_senders = 3
+# Longest name: a pane label in a wake line, or a machine name.
+#wake_name_len = 24
+# Most lines peek-prompt prints.
+#prompt_lines = 40
+# Most output that comes back from another machine; longer is cut with a warning.
+#remote_reply_bytes = 1048576
+# How long mail for another machine is held before it is dropped. Keep it
+# under the other machine's mail_keep_closed.
+#outbox_keep = "72h"
+# Most held messages across all machines.
+#outbox_messages = 100
+
+# ---------------------------------------------------------------------------
+# How Rex's states are read
+# ---------------------------------------------------------------------------
+
+#[states]
+# States that count as at rest.
+#rest = ["idle", "done"]
+# States that show a turn is running.
+#working = ["working"]
+# States that end a turn, as evidence that a typed prompt was taken.
+#turn_end = ["done"]
+# The state a working pane counts as once its turn-end hook fired; must be in rest.
+#turn_end_as = "done"
+# States never typed into.
+#never_type = ["blocked", "error"]
+# State reported when the screen shows a trust or login dialog Rex's state does not.
+#screen_blocked = "blocked"
+
+#[states.aliases]
+# What wait-for's needs_input and errored stand for.
+#needs_input = ["blocked"]
+#errored = ["error"]
+
+# ---------------------------------------------------------------------------
+# The watcher
+# ---------------------------------------------------------------------------
+
+#[watcher]
+# Whether panes running a program with no adapter (one that reports state
+# through Rex) are typed into.
+#type_into_generic = true
+# The command the wake line tells an agent to run. The agent runs it in its
+# pane, so its first word must be on the pane's PATH, or be an absolute path.
+#read_command = "rex-agents read-agent-messages --unread"
+
+#[service]
+# launchd job label; on Linux its last dot-separated part plus .service is the unit name.
+#label = "com.lapierrejl.rex-agents"
+# Where the unit file is written; ~ is the home directory. The default is per
+# OS: this one is Linux's; macOS uses ~/Library/Application Support/rex-agents.
+#unit_dir = "~/.config/systemd/user"
+# How long a command that starts the watcher waits for the service lock.
+#lock_timeout = "10s"
+# Added to timing.shutdown_grace for the unit's stop timeout.
+#stop_margin = "5s"
+# Pause before the service manager restarts a watcher that exited.
+#restart_delay = "5s"
+# systemd's window for counting quick restarts; 0s never gives up.
+#start_limit_interval = "0s"
+# How long launchd is given to drop the old job when the unit changes.
+#unload_timeout = "10s"
+# systemd units the watcher starts after, and pulls in.
+#after = ["rex.service", "rex.socket"]
+#wants = ["rex.service"]
+# macOS: size at which watch.log is moved to watch.log.1.
+#log_max_bytes = 1048576
+
+# ---------------------------------------------------------------------------
+# Agents: one [agents.NAME] table per harness; NAME is what start-agent takes.
+# Built in: claude, codex, omp. A table for any other NAME is ignored, and
+# rex-agents doctor warns for it. A key set here
+# replaces only that key; the harness keeps its built-in value for every other
+# key.
+# ---------------------------------------------------------------------------
+
+#[agents.claude]
+# The app name the harness reports to Rex; it picks the adapter.
+#app = "claude-code"
+# The command that starts it. Use an absolute path when it is not on the
+# login PATH (for agents started from another machine).
+#command = ["claude"]
+# Default flags when start-agent is given no --. None are built in. File only.
+#flags = ["--permission-mode", "default"]
+# Replaces timing.submit_delay for this harness; "0s" means no delay.
+#submit_delay = "500ms"
+# The Rex key that stops a turn, for interrupt. Unset, the harness's agents
+# cannot be interrupted.
+#interrupt_key = "escape"
+# The Rex keys, sent in one call, that empty the input box at rest: interrupt
+# with a PROMPT presses them when the stopped agent left text there. Unset,
+# the text stays and the prompt waits until the box is empty.
+#clear_input_keys = ["escape", "escape"]
+
+#[agents.claude.dialogs]
+# "accept" answers the folder-trust dialog in panes rex-agents started.
+# Anything else leaves it for a person. No default.
+#trust = "accept"
+
+# The keys below describe the harness's own screens and are recorded from the
+# real harness. Change them only when a harness update breaks them; see
+# rex-agents config show --defaults for each harness's values.
+# The values here are Claude's.
+
+# The keys that choose "trust".
+#trust_keys = ["down", "enter"]
+# Regular expressions the pane's Rex status message, and record id, must match
+# for the screen to count as the trust dialog. Claude sets only the message;
+# Codex sets only the id ("^startup/trust$").
+#trust_record_msg = "^trust this folder$"
+#trust_record_id = ""
+# The keys that choose option {n} for respond.
+#option_keys = ["{n}"]
+
+#[agents.claude.screen]
+# Text that marks the login screen.
+#not_logged_in = "Not logged in"
+# Regular expression for the input box's first line.
+#prompt_line = "^❯ "
+# Text that marks the folder-trust dialog.
+#trust_prompt = "I trust this folder"
+# Regular expression for one numbered option: group 1 the number, group 2 the label.
+#option_line = '^\s*(?:❯\s*)?(\d+)\.\s+(\S.*?)\s*$'
+# Regular expression for a line that continues an option's label.
+#option_continue = '^ {2,}\S'
+# Regular expression for text above the options that ticks while the prompt
+# stays the same. The time of the pane's status record takes its place in the
+# prompt's id, so that time must stay put while a prompt waits.
+#prompt_countdown = 'automatically\s+block\s+this\s+request\s+in\s+\d+:\d+'
+# Whether faint text in the input box is a suggestion, not typed text.
+#faint_input = true
+# Colours ("r,g,b" or a palette number) in the input box that are not typed
+# text. Claude uses none; omp does.
+#placeholder_colors = []
+# Regular expression for a line that continues a multi-line draft.
+#input_continue = '^ {2,}\S'
+
+#[agents.claude.hooks]
+# The hook events that end this harness's turn.
+#turn_end = ["Stop"]

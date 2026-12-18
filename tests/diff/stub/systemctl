@@ -1,0 +1,8 @@
+#!/bin/bash
+# Stand-in for systemctl under tests/diff/diffcheck.sh: it logs its argv and fails
+# with exit 4, so the real user service manager is never asked anything.
+PATH=/usr/bin:/bin
+# One write per line, so calls made at the same time cannot interleave.
+line=$(printf ' %q' "$@")
+printf 'systemctl%s\n' "$line" >>"${DIFFCHECK_LOG:?}"
+exit 4

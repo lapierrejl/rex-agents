@@ -1,0 +1,144 @@
+#!/bin/bash
+# Stand-in for the rex CLI under tests/diff/diffcheck.sh. It logs each call to
+# $DIFFCHECK_LOG and answers from recorded fixtures; a call it does not know
+# fails, so a new call shows up instead of passing unseen.
+set -euo pipefail
+# System directories only: a version manager's shim dir would read the user's
+# own config.
+PATH=/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin
+repo=${DIFFCHECK_REPO:?}
+log=${DIFFCHECK_LOG:?}
+scratch=${DIFFCHECK_SCRATCH:-}
+fx=$repo/internal/backend/rex/testdata
+agent_fx=$repo/internal/agent/testdata
+
+# One write per line, so calls made at the same time cannot interleave.
+line=$(printf ' %q' "$@")
+printf 'rex%s\n' "$line" >>"$log"
+
+[[ ${1-} == --autostart=false ]] && shift
+
+session=$(jq -r .session_id "$fx/window_ls.json")
+started=$(jq -r '.block_ids[0]' "$fx/remote_run.json")
+
+unhandled() {
+	printf 'stub rex: unhandled: %s\n' "$*" >&2
+	exit 1
+}
+
+# pane_fixture BLOCK KIND is the recorded status or screen of a pane: the
+# three of window_ls.json, and the one start-agent's `run` makes. A case may
+# list screens in $DIFFCHECK_SCREENS, used for captures in order and the last
+# one repeated.
+pane_fixture() {
+	case "$1:$2" in
+	block:01a25247-d7fe-7772-aa79-0f650245ed50:status) echo "$fx/claude_trust_status.json" ;;
+	block:01a25247-d7fe-7772-aa79-0f650245ed50:screen) echo "$fx/claude_trust.vt" ;;
+	block:01a25247-4dbf-7952-8392-fe1dc6a4e56d:status) echo "$fx/omp_start_status.json" ;;
+	block:01a25247-4dbf-7952-8392-fe1dc6a4e56d:screen) echo "$fx/omp_ready.vt" ;;
+	block:01a25247-197e-7d32-b8b1-da25fe9d4971:status) echo "$agent_fx/claude_permission_status.json" ;;
+	block:01a25247-197e-7d32-b8b1-da25fe9d4971:screen) echo "$agent_fx/claude_permission.vt" ;;
+	"$started:status") echo "$fx/omp_start_status.json" ;;
+	"$started:screen") echo "$fx/omp_ready.vt" ;;
+	*) return 1 ;;
+	esac
+}
+
+# reply is the line the other machine's receive prints for the command the
+# last `run --wait` forwarded. A case may list its replies in
+# $DIFFCHECK_REPLIES, one JSON object of exit, stdout and stderr a line, used
+# in order and the last one repeated; otherwise a queue gets an entry id and
+# anything else exit 0 with the forwarded argv as its output.
+reply() {
+	local fwd n total
+	fwd=$(cat "$scratch/forwarded")
+	if [[ -s ${DIFFCHECK_REPLIES-} ]]; then
+		n=$(($(cat "$scratch/replies-used" 2>/dev/null || echo 0) + 1))
+		echo "$n" >"$scratch/replies-used"
+		total=$(wc -l <"$DIFFCHECK_REPLIES")
+		sed -n "$((n < total ? n : total))p" "$DIFFCHECK_REPLIES" |
+			jq -c '{rex_agents_reply: 1, exit: 0, stdout: "", stderr: ""} + .'
+	elif [[ " $fwd " == *" -- queue "* ]]; then
+		jq -cn '{rex_agents_reply: 1, exit: 0, stdout: ({id: "q-stub", pane: "block:stub"} | tojson), stderr: ""}'
+	else
+		jq -cn --arg out "stub reply to: $fwd" '{rex_agents_reply: 1, exit: 0, stdout: ($out + "\n"), stderr: ""}'
+	fi
+}
+
+# remote answers `rex -S SERVER ...`. box-server has a rex-agents session,
+# fresh-server has none so one is made, and down-server cannot be reached.
+remote() {
+	local server=$2
+	shift 2
+	if [[ $server == down-server ]]; then
+		echo "stub rex: $server cannot be reached" >&2
+		exit 1
+	fi
+	case "$server:$*" in
+	"box-server:ls --json") cat "$fx/remote_ls_two.json" ;;
+	"box-server:session ls --json") jq -n --arg s "$session" '{sessions: [{session_id: $s}]}' ;;
+	"box-server:window ls --json -s $session") cat "$fx/window_ls.json" ;;
+	"fresh-server:ls --json") jq '.sessions |= map(select(.label != "rex-agents"))' "$fx/remote_ls_two.json" ;;
+	"fresh-server:new rex-agents --json") cat "$fx/remote_new.json" ;;
+	*":run "*" --wait -- "*)
+		local a
+		for a in "$@"; do
+			shift
+			[[ $a == -- ]] && break
+		done
+		printf '%s' "$*" >"$scratch/forwarded"
+		cat "$fx/remote_run.json"
+		;;
+	*":capture -s "*" --trim --unwrap") reply ;;
+	*":block close -s "*) ;;
+	*":forward ssh-agent --session "*) ;;
+	*":forward ls -s "*" --json") echo '{"forwards": []}' ;;
+	*) unhandled "-S $server $*" ;;
+	esac
+}
+
+[[ ${1-} == -S ]] && {
+	remote "$@"
+	exit 0
+}
+
+case "$*" in
+"whoami --json")
+	jq -n --arg s "$session" --arg b "${REX_BLOCK-}" '{session_id: $s, block_id: $b}'
+	;;
+"session ls --json")
+	jq -n --arg s "$session" '{sessions: [{session_id: $s}]}'
+	;;
+"window ls --json -s $session") cat "$fx/window_ls.json" ;;
+"hosts list --json") cat "$fx/hosts_list.json" ;;
+"run -s $session -b "*" --json "*" -- "*) cat "$fx/remote_run.json" ;;
+"window new ssh-agent@"*" -s $session --focus=false --json "*" -- "*) cat "$fx/remote_run.json" ;;
+"block call -s $session -b "*" size {}") echo '{"rows": 40, "cols": 120}' ;;
+"block call -s $session -b "*" program_status {}")
+	f=$(pane_fixture "$6" status) || unhandled "$@"
+	cat "$f"
+	;;
+"block call -s $session -b "*" process {}")
+	# The pane's own status record must name its foreground process, or
+	# rex-agents takes the record for a stale one.
+	f=$(pane_fixture "$6" status) || unhandled "$@"
+	jq --argjson pid "$(jq '.records[0].owner.pid' "$f")" '.foreground.pid = $pid' "$fx/process.json"
+	;;
+"capture -s $session -b "*" --format=vt"*)
+	if [[ -s ${DIFFCHECK_SCREENS-} ]]; then
+		n=$(($(cat "$scratch/screens-used" 2>/dev/null || echo 0) + 1))
+		echo "$n" >"$scratch/screens-used"
+		total=$(wc -l <"$DIFFCHECK_SCREENS")
+		f=$repo/$(sed -n "$((n < total ? n : total))p" "$DIFFCHECK_SCREENS")
+	else
+		f=$(pane_fixture "$5" screen) || unhandled "$@"
+	fi
+	cat "$f"
+	;;
+"send -s $session -b "*)
+	text=$(printf '%q' "$(cat)")
+	printf 'stdin %s\n' "$text" >>"$log"
+	;;
+"send-key -s $session -b "* | "block close -s $session "* | "block rename -s $session "*) ;;
+*) unhandled "$@" ;;
+esac

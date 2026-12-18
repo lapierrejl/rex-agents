@@ -1,0 +1,4 @@
+# Codex execpolicy rule the codex e2e needs: always allow the rex-agents
+# command. Install it as ~/.codex/rules/rex-agents-e2e.rules (loop.sh codex
+# says so when it is missing).
+prefix_rule(pattern=["rex-agents"], decision="allow")

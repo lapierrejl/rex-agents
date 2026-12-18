@@ -1,0 +1,1 @@
+{"last_exit":null,"child":{"pid":17084,"user_id":501,"user":"user","name":"sleep","path":"/bin/sleep","invoked_path":"/bin/sleep","argv0":"sleep","cwd":"/work"},"foreground":{"pid":17084,"user_id":501,"user":"user","name":"sleep","path":"/bin/sleep","invoked_path":"/bin/sleep","argv0":"sleep","cwd":"/work"},"home":"/home/user"}

@@ -1,0 +1,16 @@
+{
+  "sessions": [
+    {
+      "session_id": "session:01a27a3e-481c-7e9d-946c-1c2acaec6acc",
+      "label": "other"
+    },
+    {
+      "session_id": "session:01a27aaa-fe84-7285-a469-3badad1005b1",
+      "label": "rex-agents"
+    },
+    {
+      "session_id": "session:01a27aaa-e9c9-7625-ac8b-fdcf85654496",
+      "label": "rex-agents"
+    }
+  ]
+}
