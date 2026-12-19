@@ -17,4 +17,4 @@ Some command files in `internal/cli` still hold decisions that belong in `intern
 
 ## Checks
 
-Before reporting a change done, run the commands in the README's "Tests" section and keep the docs tests passing (they check `docs/GUIDE.md` and the design's defaults against the CLI and config).
+Before reporting a change done, run the commands in the "Tests" section of `docs/DEVELOPMENT.md` and keep the docs tests passing (they check `docs/GUIDE.md` and the design's defaults against the CLI and config).
