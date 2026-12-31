@@ -437,6 +437,9 @@ retyped).
   nothing in it was written for `limits.mail_keep_closed`. Prune does not stop
   a later send from making a fresh open mailbox: refusing sends to a pane
   that is gone is the CLI's job, which resolves the pane against Rex first.
+  Prune renames the directory into `pruned/` in the state dir under the pane
+  lock, and removes it there, so a writer never saves into a directory that is
+  being removed. Each Prune first removes what is left in `pruned/`.
 - Queue entry: `{id, text, by, queued_at, state: waiting|delivering|stalled, typed_at}`.
 - `queue.json` also keeps `finished`: `{id, outcome: taken|removed, queued_at,
   typed_at, at}` for each entry that left the queue, the newest
@@ -447,6 +450,12 @@ retyped).
 - Queue ids are `q<n>` from one counter in the state dir, unique across panes,
   so `Remove` and `Update` need only the id. `ListAll` returns panes in order
   of host then pane id (byte order), each pane's entries in queue order.
+- A pane whose files cannot be read is left out of each walk over every pane
+  and reported: the watcher logs it, `queue ls` of every pane warns on stderr,
+  and both go on with the other panes. `queue ls -w PANE` reads that pane's
+  queue alone and fails if it cannot. An id that no readable pane holds then
+  fails with the read error, not as unknown, since that pane may hold it. The
+  file is left as it is.
 - The queue is on disk because the CLI that queues and the watcher that
   delivers are separate processes and the watcher can restart.
 - `Changes()`: fsnotify on `panes/` (mail, queue and marks files), plus a rescan every `timing.store_rescan`

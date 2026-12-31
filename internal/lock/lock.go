@@ -32,10 +32,10 @@ func (f Files) path(name string) string {
 // TryLock takes the named lock if it is free and never waits: ErrHeld says
 // another holder has it. The kernel releases it if the holder dies.
 func (f Files) TryLock(name string) (func(), error) {
-	if err := os.MkdirAll(f.Dir, 0o755); err != nil {
+	if err := os.MkdirAll(f.Dir, 0o700); err != nil {
 		return nil, err
 	}
-	file, err := os.OpenFile(f.path(name), os.O_CREATE|os.O_RDWR, 0o644)
+	file, err := os.OpenFile(f.path(name), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -55,10 +55,10 @@ func (f Files) TryLock(name string) (func(), error) {
 // Lock waits for the named lock or ctx, and returns the function that
 // releases it. Names are hashed into file names, so any text is a valid name.
 func (f Files) Lock(ctx context.Context, name string) (func(), error) {
-	if err := os.MkdirAll(f.Dir, 0o755); err != nil {
+	if err := os.MkdirAll(f.Dir, 0o700); err != nil {
 		return nil, err
 	}
-	file, err := os.OpenFile(f.path(name), os.O_CREATE|os.O_RDWR, 0o644)
+	file, err := os.OpenFile(f.path(name), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
 	}

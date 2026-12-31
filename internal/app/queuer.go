@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/lapierrejl/rex-agents/internal/backend"
 	"github.com/lapierrejl/rex-agents/internal/clock"
@@ -48,9 +49,14 @@ func (q Queuer) entry(from Caller, text string) core.Entry {
 	return e
 }
 
-// Rows is every pane's entries, in the store's order.
+// Rows is every pane's entries, in the store's order. With
+// store.ErrUnreadablePane the rows are those of the panes that could be read.
 func (q Queuer) Rows(ctx context.Context) ([]QueueRow, error) {
-	return q.rows(ctx, func(backend.PaneRef) bool { return true })
+	all, err := q.Queue.ListAll(ctx)
+	if err != nil && !errors.Is(err, store.ErrUnreadablePane) {
+		return nil, err
+	}
+	return q.rows(ctx, all), err
 }
 
 // RowsAt is queue ls for l, a pane here: its entries, or every pane's when
@@ -66,18 +72,22 @@ func (q Queuer) RowsAt(ctx context.Context, loc Locator, l Located) ([]QueueRow,
 	return q.rowsOf(ctx, f.Ref)
 }
 
-// rowsOf is ref's entries.
+// rowsOf is ref's entries, read from that pane alone.
 func (q Queuer) rowsOf(ctx context.Context, ref backend.PaneRef) ([]QueueRow, error) {
-	return q.rows(ctx, func(p backend.PaneRef) bool { return p.Key() == ref.Key() })
-}
-
-// rows is the entries of the panes keep takes. The queue is local, so Rex is
-// asked only for the labels.
-func (q Queuer) rows(ctx context.Context, keep func(backend.PaneRef) bool) ([]QueueRow, error) {
-	all, err := q.Queue.ListAll(ctx)
+	entries, err := q.Queue.List(ctx, ref)
 	if err != nil {
 		return nil, err
 	}
+	all := make([]store.PaneEntry, len(entries))
+	for i, e := range entries {
+		all[i] = store.PaneEntry{Pane: ref, Entry: e}
+	}
+	return q.rows(ctx, all), nil
+}
+
+// rows is all as shown. The queue is local, so Rex is asked only for the
+// labels.
+func (q Queuer) rows(ctx context.Context, all []store.PaneEntry) []QueueRow {
 	labels := map[string]string{}
 	if panes, err := q.Backend.ListPanes(ctx); err == nil {
 		for _, p := range panes {
@@ -86,11 +96,9 @@ func (q Queuer) rows(ctx context.Context, keep func(backend.PaneRef) bool) ([]Qu
 	}
 	rows := []QueueRow{}
 	for _, pe := range all {
-		if keep(pe.Pane) {
-			rows = append(rows, QueueRow{Entry: pe.Entry, Pane: pe.Pane.Pane, Label: labels[pe.Pane.Pane]})
-		}
+		rows = append(rows, QueueRow{Entry: pe.Entry, Pane: pe.Pane.Pane, Label: labels[pe.Pane.Pane]})
 	}
-	return q.shown(ctx, rows), nil
+	return q.shown(ctx, rows)
 }
 
 // shown is rows with each entry queued from a machine known by id shown by

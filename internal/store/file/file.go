@@ -20,6 +20,7 @@ import (
 	"github.com/lapierrejl/rex-agents/internal/clock"
 	"github.com/lapierrejl/rex-agents/internal/config"
 	"github.com/lapierrejl/rex-agents/internal/core"
+	"github.com/lapierrejl/rex-agents/internal/store"
 )
 
 // Version is the file format this build writes. A file with a higher version
@@ -28,6 +29,7 @@ const Version = 1
 
 const (
 	panesDir  = "panes"
+	prunedDir = "pruned" // outside panes/, so nothing lists or watches it
 	lockName  = ".lock"
 	mailFile  = "mail.json"
 	queueFile = "queue.json"
@@ -75,7 +77,10 @@ func OptionsFrom(c config.Config, dir string, clk clock.Clock, onError func(erro
 }
 
 // Store is one state dir. Mail, Queue and Marks are views of it.
-type Store struct{ o Options }
+type Store struct {
+	o         Options
+	removeAll func(string) error // a test acts while a pane is being removed
+}
 
 func Open(o Options) (*Store, error) {
 	switch {
@@ -87,7 +92,7 @@ func Open(o Options) (*Store, error) {
 	if err := os.MkdirAll(filepath.Join(o.Dir, panesDir), dirMode); err != nil {
 		return nil, err
 	}
-	return &Store{o: o}, nil
+	return &Store{o: o, removeAll: os.RemoveAll}, nil
 }
 
 func (s *Store) report(err error) {
@@ -97,6 +102,8 @@ func (s *Store) report(err error) {
 }
 
 func (s *Store) panesRoot() string { return filepath.Join(s.o.Dir, panesDir) }
+
+func (s *Store) prunedRoot() string { return filepath.Join(s.o.Dir, prunedDir) }
 
 // encodeName makes an id safe as one path element on a case-insensitive
 // filesystem: only lower-case letters, digits, '-', '_' and a non-leading '.'
@@ -194,6 +201,9 @@ func (s *Store) lock(ctx context.Context, dir string) (unlock func(), err error)
 		f.Close()
 	}
 }
+
+// unreadable marks a failure to read one pane's files; err names the file.
+func unreadable(err error) error { return fmt.Errorf("%w: %w", store.ErrUnreadablePane, err) }
 
 // load reads a versioned document; ok is false when the file does not exist.
 func load(path string, into any) (ok bool, err error) {

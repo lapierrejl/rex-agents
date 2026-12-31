@@ -639,7 +639,10 @@ func (d *Deliverer) Recover(ctx context.Context) error {
 	var sends sync.WaitGroup
 	defer sends.Wait()
 	all, err := d.Queue.ListAll(ctx)
-	if err != nil {
+	switch {
+	case errors.Is(err, store.ErrUnreadablePane):
+		d.Logf("recover: %v", err)
+	case err != nil:
 		return err
 	}
 	for _, pe := range all {
