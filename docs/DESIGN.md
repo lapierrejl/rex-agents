@@ -437,6 +437,9 @@ retyped).
   nothing in it was written for `limits.mail_keep_closed`. Prune does not stop
   a later send from making a fresh open mailbox: refusing sends to a pane
   that is gone is the CLI's job, which resolves the pane against Rex first.
+  Prune renames the directory into `pruned/` in the state dir under the pane
+  lock, and removes it there, so a writer never saves into a directory that is
+  being removed. Each Prune first removes what is left in `pruned/`.
 - Queue entry: `{id, text, by, queued_at, state: waiting|delivering|stalled, typed_at}`.
 - `queue.json` also keeps `finished`: `{id, outcome: taken|removed, queued_at,
   typed_at, at}` for each entry that left the queue, the newest

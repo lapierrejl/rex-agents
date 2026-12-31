@@ -26,13 +26,6 @@ it, and delete the item from this file in the PR that settles it.
    `internal/app/inspect.go:28`) plus `Foreground`, `size` and `capture`.
    Trigger: text left in the input box while mail or a queue entry waits. Fix:
    back off the held poll and reuse the record in the hints.
-4. **Prune can delete a write that reported success.**
-   `internal/store/file/prune.go:94` runs `RemoveAll` while holding a lock on a
-   file inside the directory being removed. A writer that creates a fresh
-   `.lock` during the removal passes the same-file check
-   (`internal/store/file/file.go:191`) and its save is deleted. Needs a write
-   to a pane quiet for `limits.mail_keep_closed` at the moment prune runs. Fix:
-   rename the directory aside under the lock, then remove it.
 5. **Status text and labels are printed raw.** `internal/cli/peek.go:92` prints
    the record's kind and message, which a program in a pane sets through
    OSC 7501, and `internal/cli/list.go:92` prints pane labels. `queue ls` and
