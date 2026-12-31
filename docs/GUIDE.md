@@ -323,7 +323,7 @@ line, so the work it stopped is not started again.
 which means `error`. `states.aliases` sets both.
 
 Nothing is typed while the input box holds a draft: text that a person typed
-and did not send. It is also not typed while no input box is found on the
+and did not send. Nor is anything typed while no input box is found on the
 screen of a harness whose config says how to read one. A queued entry that was
 typed but not taken within `timing.stall_window` becomes `stalled`. A stalled
 entry is never typed again, and it holds back the queue behind it. Its queuer
@@ -1068,7 +1068,7 @@ tables below give the meaning.
 | `timing.interrupt_timeout` | How long `interrupt` waits for the agent to rest after its interrupt key. |
 | `timing.store_rescan` | How often the watcher rescans the state directory, as a backstop to file notices. |
 | `timing.lock_retry` | How often a busy state-directory lock is retried. |
-| `timing.poll` | How often polling loops look again: `start-agent`, `wait-for`, the watcher, trust-dialog answers and the service commands. The watcher looks at a pane held by a draft, or by a missing input box, after this long, then doubles the wait up to 4 s until something about the pane changes. |
+| `timing.poll` | How often polling loops look again: `start-agent`, `wait-for`, the watcher, trust-dialog answers and the service commands. The watcher looks at a pane held by a draft, or by a missing input box, after this long, then doubles the wait up to 4 s. A status event, a store change or a resync starts the waits again; deleting the draft does not. |
 | `timing.hook_timeout` | The bound on one `rex-agents hook` call. |
 | `timing.prune` | How often the watcher removes the files of closed panes. |
 | `timing.shutdown_grace` | How long a stopping watcher lets a typing in flight finish. |
