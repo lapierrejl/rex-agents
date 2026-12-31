@@ -4,13 +4,6 @@ Open findings in `cmd/` and `internal/`, each confirmed by reading the code at
 v0.9.0. None has been reproduced with a failing test: write one before fixing
 it, and delete the item from this file in the PR that settles it.
 
-## Code and DESIGN.md disagree
-
-- **File modes.** Section 5 says directories `0700` and files `0600`.
-  `internal/lock/lock.go:35,38,58,61` uses `0755` and `0644`, and
-  `internal/app/watcher.go:297` creates the state dir `0755` when
-  `service install` is the first command run.
-
 ## Findings
 
 1. **The draft guard types when no prompt line is found.**

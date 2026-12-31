@@ -294,7 +294,7 @@ func (e WatcherService) mutate(ctx context.Context, fn func(config.Config, servi
 	if err != nil {
 		return err
 	}
-	if err := e.MkdirAll(state, 0o755); err != nil {
+	if err := e.MkdirAll(state, 0o700); err != nil {
 		return err
 	}
 	release, err := e.Lock(ctx, state, cfg.Timing.LockRetry.Std())
