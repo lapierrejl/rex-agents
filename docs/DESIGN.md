@@ -447,6 +447,11 @@ retyped).
 - Queue ids are `q<n>` from one counter in the state dir, unique across panes,
   so `Remove` and `Update` need only the id. `ListAll` returns panes in order
   of host then pane id (byte order), each pane's entries in queue order.
+- A pane whose files cannot be read is left out of each walk over every pane
+  and reported: the watcher logs it, `queue ls` warns on stderr, and both go on
+  with the other panes. An id that no readable pane holds then fails with the
+  read error, not as unknown, since that pane may hold it. The file is left as
+  it is.
 - The queue is on disk because the CLI that queues and the watcher that
   delivers are separate processes and the watcher can restart.
 - `Changes()`: fsnotify on `panes/` (mail, queue and marks files), plus a rescan every `timing.store_rescan`

@@ -20,6 +20,7 @@ import (
 	"github.com/lapierrejl/rex-agents/internal/clock"
 	"github.com/lapierrejl/rex-agents/internal/config"
 	"github.com/lapierrejl/rex-agents/internal/core"
+	"github.com/lapierrejl/rex-agents/internal/store"
 )
 
 // Version is the file format this build writes. A file with a higher version
@@ -194,6 +195,9 @@ func (s *Store) lock(ctx context.Context, dir string) (unlock func(), err error)
 		f.Close()
 	}
 }
+
+// unreadable marks a failure to read one pane's files; err names the file.
+func unreadable(err error) error { return fmt.Errorf("%w: %w", store.ErrUnreadablePane, err) }
 
 // load reads a versioned document; ok is false when the file does not exist.
 func load(path string, into any) (ok bool, err error) {

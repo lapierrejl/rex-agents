@@ -37,22 +37,26 @@ func (s *Store) Prune(ctx context.Context) ([]backend.PaneRef, error) {
 }
 
 // Panes are the panes the store holds anything for, in pane directory order.
+// A pane that cannot be read is left out and named in the error, which comes
+// with the others.
 func (s *Store) Panes(context.Context) ([]backend.PaneRef, error) {
 	dirs, err := s.paneDirs()
 	if err != nil {
 		return nil, err
 	}
 	var out []backend.PaneRef
+	var bad []error
 	for _, dir := range dirs {
 		m, ok, err := readMeta(dir)
 		if err != nil {
-			return nil, err
+			bad = append(bad, unreadable(err))
+			continue
 		}
 		if ok {
 			out = append(out, m.Pane.ref())
 		}
 	}
-	return out, nil
+	return out, errors.Join(bad...)
 }
 
 // expired reads without the lock; prune checks again under it.

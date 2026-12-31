@@ -151,24 +151,28 @@ type paneQueue struct {
 	doc  queueDoc
 }
 
-// all reads every pane's queue, sorted by pane.
+// all reads every pane's queue, sorted by pane. A pane that cannot be read is
+// left out and named in the error, which comes with the others.
 func (q *Queue) all() ([]paneQueue, error) {
 	dirs, err := q.s.paneDirs()
 	if err != nil {
 		return nil, err
 	}
 	var out []paneQueue
+	var bad []error
 	for _, dir := range dirs {
 		m, ok, err := readMeta(dir)
 		if err != nil {
-			return nil, err
+			bad = append(bad, unreadable(err))
+			continue
 		}
 		if !ok {
 			continue
 		}
 		d, err := q.read(dir)
 		if err != nil {
-			return nil, err
+			bad = append(bad, unreadable(err))
+			continue
 		}
 		out = append(out, paneQueue{m.Pane.ref(), d})
 	}
@@ -176,30 +180,33 @@ func (q *Queue) all() ([]paneQueue, error) {
 		a, b := out[i].pane, out[j].pane
 		return a.Host < b.Host || a.Host == b.Host && a.Pane < b.Pane
 	})
-	return out, nil
+	return out, errors.Join(bad...)
+}
+
+// noEntry is the error for an id no readable pane holds: an unreadable pane
+// may hold it.
+func noEntry(readErr error) error {
+	if readErr != nil {
+		return readErr
+	}
+	return store.ErrNoEntry
 }
 
 // find locates the pane holding entry id, as first recorded.
-func (q *Queue) find(id string) (backend.PaneRef, bool, error) {
+func (q *Queue) find(id string) (backend.PaneRef, error) {
 	all, err := q.all()
-	if err != nil {
-		return backend.PaneRef{}, false, err
-	}
 	for _, pq := range all {
 		for _, e := range pq.doc.Entries {
 			if e.ID == id {
-				return pq.pane, true, nil
+				return pq.pane, nil
 			}
 		}
 	}
-	return backend.PaneRef{}, false, nil
+	return backend.PaneRef{}, noEntry(err)
 }
 
 func (q *Queue) Find(_ context.Context, id string) (backend.PaneRef, core.Entry, *store.Finished, error) {
 	all, err := q.all()
-	if err != nil {
-		return backend.PaneRef{}, core.Entry{}, nil, err
-	}
 	for _, pq := range all {
 		for _, e := range pq.doc.Entries {
 			if e.ID == id {
@@ -215,17 +222,14 @@ func (q *Queue) Find(_ context.Context, id string) (backend.PaneRef, core.Entry,
 			}
 		}
 	}
-	return backend.PaneRef{}, core.Entry{}, nil, store.ErrNoEntry
+	return backend.PaneRef{}, core.Entry{}, nil, noEntry(err)
 }
 
 // change applies fn to entry id's slot under its pane's lock.
 func (q *Queue) change(ctx context.Context, id string, fn func(d *queueDoc, i int) error) (backend.PaneRef, error) {
-	p, ok, err := q.find(id)
+	p, err := q.find(id)
 	if err != nil {
 		return backend.PaneRef{}, err
-	}
-	if !ok {
-		return backend.PaneRef{}, store.ErrNoEntry
 	}
 	err = q.update(ctx, p, func(d *queueDoc) error {
 		for i, e := range d.Entries {
@@ -289,16 +293,13 @@ func (q *Queue) Claim(ctx context.Context, e core.Entry) error {
 
 func (q *Queue) ListAll(context.Context) ([]store.PaneEntry, error) {
 	all, err := q.all()
-	if err != nil {
-		return nil, err
-	}
 	var out []store.PaneEntry
 	for _, pq := range all {
 		for _, e := range pq.doc.Entries {
 			out = append(out, store.PaneEntry{Pane: pq.pane, Entry: e.entry()})
 		}
 	}
-	return out, nil
+	return out, err
 }
 
 func (q *Queue) Drop(ctx context.Context, p backend.PaneRef) error {

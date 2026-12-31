@@ -18,6 +18,9 @@ var (
 	// ErrNotWaiting: the entry was no longer waiting when it was claimed, so
 	// another typer has it.
 	ErrNotWaiting = errors.New("queue entry is no longer waiting")
+	// ErrUnreadablePane: a pane's files could not be read, so a walk over
+	// every pane left it out.
+	ErrUnreadablePane = errors.New("unreadable pane")
 	// ErrConflict is for an Update function that finds the marks changed since
 	// the caller decided.
 	ErrConflict = errors.New("marks changed since they were read")
@@ -106,6 +109,9 @@ type Finished struct {
 	QueuedAt, TypedAt, At time.Time
 }
 
+// A QueueStore that keeps panes apart can find one unreadable. ListAll then
+// returns the other panes' entries with ErrUnreadablePane, and a lookup by an
+// id that none of them holds fails with it, not ErrNoEntry.
 type QueueStore interface {
 	// Add enforces the queue limits and assigns the entry's id.
 	Add(ctx context.Context, pane backend.PaneRef, e core.Entry) (core.Entry, error)
