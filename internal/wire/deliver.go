@@ -11,9 +11,9 @@ import (
 )
 
 // Hints is deliver.Deliverer.Hints: what the adapter reads off the pane.
-func Hints(r *agent.Registry, be backend.Backend) func(context.Context, backend.PaneRef) (deliver.Hints, error) {
-	return func(ctx context.Context, p backend.PaneRef) (deliver.Hints, error) {
-		generic, draft, err := app.DraftHint(ctx, be, r, p)
+func Hints(r *agent.Registry, be backend.Backend) func(context.Context, backend.PaneRef, *backend.StatusRecord) (deliver.Hints, error) {
+	return func(ctx context.Context, p backend.PaneRef, rec *backend.StatusRecord) (deliver.Hints, error) {
+		generic, draft, err := app.DraftHint(ctx, be, r, p, rec)
 		return deliver.Hints{Generic: generic, Draft: draft}, err
 	}
 }

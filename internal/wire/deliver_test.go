@@ -50,7 +50,7 @@ func TestHintsDraftIsTypedTextNotTheSuggestion(t *testing.T) {
 		file  string
 		draft bool
 	}{{"claude_ready.vt", false}, {"claude_typed.vt", true}} {
-		h, err := wire.Hints(r, paneWith(t, "claude-code", "idle", tc.file))(ctx, p)
+		h, err := wire.Hints(r, paneWith(t, "claude-code", "idle", tc.file))(ctx, p, &backend.StatusRecord{App: "claude-code"})
 		if err != nil || h.Draft != tc.draft || h.Generic {
 			t.Errorf("%s: %+v %v", tc.file, h, err)
 		}
@@ -58,7 +58,7 @@ func TestHintsDraftIsTypedTextNotTheSuggestion(t *testing.T) {
 }
 
 func TestHintsGenericForAnUnadaptedProgram(t *testing.T) {
-	h, err := wire.Hints(registry(t), paneWith(t, "fake-orchestrator", "idle", "claude_typed.vt"))(ctx, p)
+	h, err := wire.Hints(registry(t), paneWith(t, "fake-orchestrator", "idle", "claude_typed.vt"))(ctx, p, &backend.StatusRecord{App: "fake-orchestrator"})
 	if err != nil || !h.Generic || h.Draft {
 		t.Fatalf("%+v %v", h, err)
 	}

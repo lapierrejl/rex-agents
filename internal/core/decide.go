@@ -7,7 +7,8 @@ type PaneView struct {
 	Queue  []Entry
 	Mail   MailSummary
 	Marks  Marks
-	// Draft: the input box holds text someone typed (not a dim suggestion).
+	// Draft: the input box holds text someone typed (not a dim suggestion), or
+	// the box its adapter should show was not found.
 	Draft bool
 	// Generic: the pane's program has no adapter.
 	Generic bool

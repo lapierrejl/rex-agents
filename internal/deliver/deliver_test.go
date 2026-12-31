@@ -133,7 +133,9 @@ func newRig(t *testing.T) *rig {
 func (r *rig) deliverer(rules core.Rules) *deliver.Deliverer {
 	return &deliver.Deliverer{
 		Backend: r.be, Mail: r.mail, Queue: r.queue, Marks: r.marks, Clock: r.clock, Rules: rules, Machines: r.m,
-		Hints: func(context.Context, backend.PaneRef) (deliver.Hints, error) { return deliver.Hints{}, nil },
+		Hints: func(context.Context, backend.PaneRef, *backend.StatusRecord) (deliver.Hints, error) {
+			return deliver.Hints{}, nil
+		},
 		Submit: deliver.Submit{
 			Delay:         func(context.Context, backend.PaneRef) (time.Duration, error) { return 0, nil },
 			ScreenBlocked: func(context.Context, backend.PaneRef) (bool, error) { return false, nil },
@@ -316,7 +318,9 @@ func TestRecordWhoseOwnerIsGoneIsNotTypedInto(t *testing.T) {
 func TestDraftHolds(t *testing.T) {
 	r := newRig(t)
 	r.status(coretest.Idle)
-	r.d.Hints = func(context.Context, backend.PaneRef) (deliver.Hints, error) { return deliver.Hints{Draft: true}, nil }
+	r.d.Hints = func(context.Context, backend.PaneRef, *backend.StatusRecord) (deliver.Hints, error) {
+		return deliver.Hints{Draft: true}, nil
+	}
 	r.enqueue("x")
 	r.clock.Advance(time.Minute)
 	r.step()
@@ -410,7 +414,7 @@ func TestWatcherRestartMidDeliveryNeverRetypes(t *testing.T) {
 
 func TestGenericPaneWokenOnIdleAndTakenOnFreshRecord(t *testing.T) {
 	r := newRig(t)
-	r.d.Hints = func(context.Context, backend.PaneRef) (deliver.Hints, error) {
+	r.d.Hints = func(context.Context, backend.PaneRef, *backend.StatusRecord) (deliver.Hints, error) {
 		return deliver.Hints{Generic: true}, nil
 	}
 	r.status(coretest.Idle)
@@ -627,7 +631,9 @@ func TestAdvanceAdvisesTheCaller(t *testing.T) {
 	// Held: a draft with something waiting behind it, and no time to wait for.
 	r := newRig(t)
 	r.status(coretest.Idle)
-	r.d.Hints = func(context.Context, backend.PaneRef) (deliver.Hints, error) { return deliver.Hints{Draft: true}, nil }
+	r.d.Hints = func(context.Context, backend.PaneRef, *backend.StatusRecord) (deliver.Hints, error) {
+		return deliver.Hints{Draft: true}, nil
+	}
 	r.enqueue("x")
 	r.clock.Advance(time.Minute)
 	if o, err := r.d.Advance(ctx, pane); err != nil || !o.Held || o.Typed != nil || o.Acted || !o.Recheck.IsZero() {
@@ -663,7 +669,7 @@ func TestSecondTyperLosesTheEntryClaim(t *testing.T) {
 	r.clock.Advance(time.Minute)
 	rival := r.rival()
 	calls := 0
-	r.d.Hints = func(context.Context, backend.PaneRef) (deliver.Hints, error) {
+	r.d.Hints = func(context.Context, backend.PaneRef, *backend.StatusRecord) (deliver.Hints, error) {
 		calls++
 		if calls == 2 { // the fresh read before typing: the rival types in the gap after it
 			if _, err := rival.Advance(ctx, pane); err != nil {
@@ -683,7 +689,7 @@ func TestSecondTyperLosesTheWakeMarks(t *testing.T) {
 	r.clock.Advance(time.Minute)
 	rival := r.rival()
 	calls := 0
-	r.d.Hints = func(context.Context, backend.PaneRef) (deliver.Hints, error) {
+	r.d.Hints = func(context.Context, backend.PaneRef, *backend.StatusRecord) (deliver.Hints, error) {
 		calls++
 		if calls == 2 {
 			if _, err := rival.Advance(ctx, pane); err != nil {
@@ -704,7 +710,7 @@ func TestAnAnnouncementByTheHookCancelsAWakeAboutToBeTyped(t *testing.T) {
 	r.send("orch")
 	r.clock.Advance(time.Minute)
 	calls := 0
-	r.d.Hints = func(context.Context, backend.PaneRef) (deliver.Hints, error) {
+	r.d.Hints = func(context.Context, backend.PaneRef, *backend.StatusRecord) (deliver.Hints, error) {
 		calls++
 		if calls == 2 { // the hook announces the mail between the re-read and the typing
 			_ = r.marks.Update(ctx, pane, func(m core.Marks) (core.Marks, error) { m.NoticeMark = 1; return m, nil })
