@@ -68,7 +68,7 @@ func (d Deps) lister() app.Lister {
 func (d Deps) listEverywhere(cmd *cobra.Command, which app.Which) error {
 	rows, unreachable, err := app.Everywhere{Config: d.Config, Directory: d.Directory, Servers: d.Servers, Local: d.lister()}.List(cmd.Context(), which)
 	for _, u := range unreachable {
-		fmt.Fprintf(cmd.ErrOrStderr(), "rex-agents: %s: %s\n", u.Host, u.Error)
+		fmt.Fprintf(cmd.ErrOrStderr(), "rex-agents: %s: %s\n", oneLine(u.Host), oneLine(u.Error))
 	}
 	if err != nil {
 		return err
@@ -96,7 +96,11 @@ func printRows(cmd *cobra.Command, header []string, rows []app.AgentRow, cells f
 	tw := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, strings.Join(header, "\t"))
 	for _, r := range rows {
-		fmt.Fprintln(tw, strings.Join(cells(r), "\t"))
+		row := cells(r)
+		for i := range row {
+			row[i] = oneLine(row[i])
+		}
+		fmt.Fprintln(tw, strings.Join(row, "\t"))
 	}
 	return tw.Flush()
 }

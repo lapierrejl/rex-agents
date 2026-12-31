@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -85,17 +84,19 @@ func printPrompt(cmd *cobra.Command, ref backend.PaneRef, v app.PromptView) erro
 		return printJSON(cmd.OutOrStdout(), out)
 	}
 	if !waiting {
-		_, err := fmt.Fprintf(cmd.OutOrStdout(), "not waiting (%s)\n", ps.State)
+		_, err := fmt.Fprintf(cmd.OutOrStdout(), "not waiting (%s)\n", oneLine(string(ps.State)))
 		return err
 	}
 	if ps.Rec != nil {
-		fmt.Fprintf(cmd.OutOrStdout(), "%s: %s %s\n", ps.State, ps.Rec.Kind, ps.Rec.Msg)
+		fmt.Fprintf(cmd.OutOrStdout(), "%s: %s %s\n", oneLine(string(ps.State)), oneLine(ps.Rec.Kind), oneLine(ps.Rec.Msg))
 	}
-	fmt.Fprintln(cmd.OutOrStdout(), strings.Join(lines, "\n"))
+	for _, l := range lines {
+		fmt.Fprintln(cmd.OutOrStdout(), oneLine(l))
+	}
 	if prompt != nil {
 		fmt.Fprintf(cmd.OutOrStdout(), "\nprompt %s; choose with: rex-agents respond -w %s N --prompt %s\n", prompt.ID, ref.Pane, prompt.ID)
 		for _, o := range prompt.Options {
-			fmt.Fprintf(cmd.OutOrStdout(), "  %d. %s\n", o.N, o.Label)
+			fmt.Fprintf(cmd.OutOrStdout(), "  %d. %s\n", o.N, oneLine(o.Label))
 		}
 	}
 	return nil

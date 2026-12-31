@@ -46,7 +46,7 @@ a different one, or has no such option.`,
 			if asJSON, _ := cmd.Flags().GetBool("json"); asJSON {
 				return printJSON(cmd.OutOrStdout(), out)
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "pressed option %d: %s\n", n, chosen.Label)
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "pressed option %d: %s\n", n, oneLine(chosen.Label))
 			return err
 		},
 	}

@@ -36,7 +36,7 @@ func capturePaneCmd(get getter) *cobra.Command {
 			if err != nil {
 				return goneErr(err)
 			}
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), strings.TrimRight(s.Text(), "\n "))
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), strings.TrimRight(eachLine(s.Text(), oneLine), "\n "))
 			return err
 		},
 	}

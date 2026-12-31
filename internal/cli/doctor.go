@@ -36,7 +36,7 @@ func DoctorCmd(d app.Doctor) *cobra.Command {
 				if res.Fix != "" {
 					line += " (fix: " + res.Fix + ")"
 				}
-				fmt.Fprintln(cmd.OutOrStdout(), line)
+				fmt.Fprintln(cmd.OutOrStdout(), oneLine(line))
 			}
 		}
 		switch r.Outcome {

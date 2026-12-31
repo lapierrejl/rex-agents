@@ -129,7 +129,7 @@ func (d Deps) queueAndWait(cmd *cobra.Command, text string, timeoutMS int64) sen
 		}
 		queued, reply, err := d.client().QueueAndWait(cmd.Context(), to, from, pane, text, timeoutMS, waitArgv, func(q remote.Queued) {
 			if !asJSON {
-				fmt.Fprintf(cmd.OutOrStdout(), "queued %s for %s\n", q.ID, q.Pane)
+				fmt.Fprintf(cmd.OutOrStdout(), "queued %s for %s\n", oneLine(q.ID), oneLine(q.Pane))
 			}
 		})
 		if err != nil {

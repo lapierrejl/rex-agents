@@ -38,11 +38,6 @@ it, and delete the item from this file in the PR that settles it.
    (`internal/store/file/file.go:191`) and its save is deleted. Needs a write
    to a pane quiet for `limits.mail_keep_closed` at the moment prune runs. Fix:
    rename the directory aside under the lock, then remove it.
-5. **Status text and labels are printed raw.** `internal/cli/peek.go:92` prints
-   the record's kind and message, which a program in a pane sets through
-   OSC 7501, and `internal/cli/list.go:92` prints pane labels. `queue ls` and
-   mail go through `oneLine`. `ParseVT` (`internal/backend/rex/vt.go:89`) also
-   lets C1 controls (U+0080 to U+009F) through to `capture-pane`.
 6. **A `rex` call that times out is reported as "exit -1".**
    `internal/backend/rex/runner.go:67-70` wraps the killed process as an
    `ExitError` and loses the deadline as the cause. No `cmd.WaitDelay` is set,

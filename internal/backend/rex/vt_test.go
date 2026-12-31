@@ -119,3 +119,10 @@ func TestParseVTForegroundColours(t *testing.T) {
 		t.Errorf("a reset must clear the colour: %q", c.Fg)
 	}
 }
+
+func TestParseVTDropsC1Controls(t *testing.T) {
+	got := ParseVT("a\u0080b\u009b2Jc\u009fd\u00a0e").Text()
+	if want := "ab2Jcd e"; got != want {
+		t.Fatalf("%q, want %q", got, want)
+	}
+}

@@ -63,7 +63,11 @@ func (d Deps) startAgent(cmd *cobra.Command, args []string, o startFlags) error 
 	route, err := app.RouteStart(host, o.session, lendFlag(cmd),
 		func() bool { return d.destination().ListedForSSHAgent(cmd.Context(), host) },
 		func() ([]string, error) {
-			return app.SessionLabels{Servers: d.Servers, Directory: d.Directory}.On(cmd.Context(), host)
+			labels, err := app.SessionLabels{Servers: d.Servers, Directory: d.Directory}.On(cmd.Context(), host)
+			for i := range labels {
+				labels[i] = oneLine(labels[i])
+			}
+			return labels, err
 		})
 	if err != nil {
 		return &ExitError{ExitFailed, err.Error()}

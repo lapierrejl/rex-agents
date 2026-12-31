@@ -110,6 +110,15 @@ func bodyLine(s string) string {
 	}, s)
 }
 
+// eachLine applies clean, oneLine or bodyLine, to each line of s.
+func eachLine(s string, clean func(string) string) string {
+	ls := strings.Split(s, "\n")
+	for i, l := range ls {
+		ls[i] = clean(l)
+	}
+	return strings.Join(ls, "\n")
+}
+
 func ago(d time.Duration) string {
 	switch {
 	case d < time.Minute:
