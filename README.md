@@ -1,10 +1,13 @@
 # rex-agents
 
-rex-agents starts coding agents (Claude Code, omp, Codex) in Rex terminal
-panes on macOS and Linux, and lets you or another agent give them work: queue a
-prompt for an agent, or leave it mail. Text is typed into an agent's pane only
-while the agent is at rest, never while it is working, waiting on a permission
-prompt, or holding a draft in its input box.
+Run several coding agents at once, and let them work together. rex-agents starts
+Claude Code, Codex and omp in Rex terminal panes on macOS and Linux, so you can:
+
+- queue a prompt for a busy agent, to be typed when it is free;
+- let one agent start others, give them work and get their replies by mail;
+- do the same with agents on your other machines;
+- keep typing: nothing goes into a pane while its agent is working, is waiting
+  on a permission prompt, or has your unsent text in its input box.
 
 An unofficial tool for Rex. Not made or endorsed by Superlogical.
 MIT licensed; see [`LICENSE`](LICENSE).
@@ -13,7 +16,7 @@ MIT licensed; see [`LICENSE`](LICENSE).
 
 - Rex, with its server running. `rex ls` lists your sessions.
 - Go 1.24 or later, to build rex-agents.
-- At least one harness, installed and logged in: `claude`, `omp` or `codex`.
+- At least one agent, installed and logged in: `claude`, `omp` or `codex`.
   Run it once by hand to log in.
 
 On Linux, also run `systemctl --user enable rex.service`, so that the Rex server
@@ -31,20 +34,24 @@ Check: `command -v rex-agents` prints a path (if not, add Go's bin directory to
 does not start the watcher, the process that types into panes; the commands
 below start it when they leave it work.
 
-From a shell in a Rex pane, start an agent in a throwaway folder. The variable
-lets `start-agent` answer the harness's folder-trust dialog, and the harness
-records the folder as trusted; leave it out to answer the dialog yourself. For
-Codex, change `claude` to `codex` and `CLAUDE` to `CODEX`. For omp, change
-`claude` to `omp` and leave the variable out.
+From a shell in a Rex pane, start an agent in a throwaway folder. For Codex or
+omp, change `claude` to `codex` or `omp`.
 
 ```sh
 mkdir -p /tmp/ra-check && cd /tmp/ra-check
-REX_AGENTS_AGENTS_CLAUDE_DIALOGS_TRUST=accept rex-agents start-agent claude --name worker --cwd /tmp/ra-check
+rex-agents start-agent claude --name worker --cwd /tmp/ra-check
+```
+
+Claude Code and Codex ask whether to trust a new folder. `start-agent` then
+prints `trust_prompt: claude in pane …` and exits 1, and the agent stays open:
+go to its pane, in the tab named `agents`, and choose to trust the folder. With
+nothing to ask, it prints `ready: claude in pane …`.
+
+```sh
 rex-agents list-agents
 ```
 
-Expect `ready: claude in pane block:… (worker)` and an `argv: claude` line, then
-a row with `worker`, `claude` and `idle`.
+Expect a row with `worker`, `claude` and `idle`.
 
 Queue it a prompt:
 
