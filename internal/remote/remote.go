@@ -61,6 +61,10 @@ type NoReplyError struct {
 }
 
 func (e *NoReplyError) Error() string {
+	// A negative Status is a rex that gave no exit status; Stderr says why.
+	if e.Status < 0 && e.Stderr != "" {
+		return fmt.Sprintf("no reply from %s: %s", e.Host, e.Stderr)
+	}
 	return fmt.Sprintf("no reply from %s: rex exited %d: %s", e.Host, e.Status, e.Stderr)
 }
 

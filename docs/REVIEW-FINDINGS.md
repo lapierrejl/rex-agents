@@ -38,10 +38,6 @@ it, and delete the item from this file in the PR that settles it.
    (`internal/store/file/file.go:191`) and its save is deleted. Needs a write
    to a pane quiet for `limits.mail_keep_closed` at the moment prune runs. Fix:
    rename the directory aside under the lock, then remove it.
-6. **A `rex` call that times out is reported as "exit -1".**
-   `internal/backend/rex/runner.go:67-70` wraps the killed process as an
-   `ExitError` and loses the deadline as the cause. No `cmd.WaitDelay` is set,
-   so a child holding stdout would keep `Run` past the timeout.
 
 ## Suggestions
 
