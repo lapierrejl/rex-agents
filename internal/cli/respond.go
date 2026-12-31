@@ -37,7 +37,7 @@ a different one, or has no such option.`,
 			rs := app.Responder{Backend: loc.Backend, Adapters: d.Adapters, Rules: d.Config.Rules(), Dialogs: d.Dialogs, Reader: loc.Reader}
 			p, chosen, err := rs.Respond(cmd.Context(), ref, promptID, n)
 			if refusal := (*app.Refusal)(nil); errors.As(err, &refusal) {
-				return &ExitError{ExitFailed, "nothing was pressed: " + refusal.Error()}
+				return &ExitError{ExitFailed, "nothing was pressed: " + oneLine(refusal.Error())}
 			}
 			if err != nil {
 				return goneErr(err)

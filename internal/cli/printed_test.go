@@ -205,3 +205,26 @@ func TestDoctorPrintsAnotherMachinesErrorInert(t *testing.T) {
 	out, _, _ := runDoctor(d)
 	assertInert(t, out)
 }
+
+func TestErrorsThatQuoteAPanesStateArePrintedOnOneLine(t *testing.T) {
+	for name, tc := range map[string]struct {
+		args []string
+		says string
+	}{
+		"wait-for timeout":  {[]string{"wait-for", "agent-state", "-w", "worker", "--until", "idle", "--timeout", "1000"}, "timed out; the pane is"},
+		"interrupt refusal": {[]string{"interrupt", "-w", "worker"}, "the agent is not working"},
+		"respond refusal":   {[]string{"respond", "-w", "worker", "1", "--prompt", "p"}, "the agent is not waiting"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			r.pane("aaaa1111", "worker", rec("claude-code", hostile), backend.Screen{})
+			res := r.run(tc.args...)
+			var stderr bytes.Buffer
+			cli.Report(res.err, &stderr)
+			if !strings.Contains(stderr.String(), tc.says) {
+				t.Fatalf("no %q in %q", tc.says, stderr.String())
+			}
+			assertInert(t, stderr.String())
+		})
+	}
+}

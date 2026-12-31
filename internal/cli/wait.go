@@ -75,7 +75,7 @@ func waitErr(err error) error {
 	var t *app.WaitTimeout
 	switch {
 	case errors.As(err, &t):
-		return &ExitError{ExitTimeout, t.Msg}
+		return &ExitError{ExitTimeout, oneLine(t.Msg)}
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return err
 	}
