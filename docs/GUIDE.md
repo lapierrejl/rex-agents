@@ -273,7 +273,7 @@ pane know their own pane from `$REX_BLOCK`.
 | `rex-agents menus install` | Set up the agent menus for Rex's command palette: writes a small file beside Rex's `init.lua` that loads them from rex-agents. |
 | `rex-agents menus print` | Prints the agent menus' Lua. Rex runs it through that file when it loads its config; not run by hand. |
 | `rex-agents queue -w PANE TEXT [--wait] [--until s1,s2] [--timeout ms] [--json]` | Queues a prompt. The watcher types it when the pane is at rest, one entry for each rest. `--wait` then waits for the turn that prompt starts, as `wait-for entry` does. `--json` prints the entry id and pane. |
-| `rex-agents queue ls [-w PANE]` | Lists queued entries: `waiting`, `delivering` or `stalled`. A pane whose files cannot be read is left out and named on stderr; the other panes are listed and delivered to. |
+| `rex-agents queue ls [-w PANE]` | Lists queued entries: `waiting`, `delivering` or `stalled`. Listing every pane leaves out a pane whose files cannot be read and names it on stderr; the other panes are listed and delivered to. With `-w PANE`, only that pane's queue is read, and the command fails if it cannot be. |
 | `rex-agents queue rm ID` | Removes an entry. Removing a `stalled` entry lets the entries behind it through. |
 | `rex-agents send-agent-message -w PANE --subject S BODY` | Leaves mail. The sender is the pane the command runs in. The watcher types a wake line when the pane is at rest. The wake line names the senders, never the subject or body. |
 | `rex-agents read-agent-messages --unread [-w PANE]` | Prints unread mail inside markers that say it is data, not instructions, then marks it read. `-w` defaults to the pane the command runs in. |
