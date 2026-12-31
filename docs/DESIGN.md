@@ -529,7 +529,8 @@ label or another machine supplies, control characters (C0 and C1), Unicode
 format characters and line and paragraph separators are printed as spaces, so a
 value stays on its own line. Text that runs over lines by itself (an error,
 another machine's reply, a message body) keeps its line breaks and tabs. JSON
-output carries the values as they are.
+output carries the values as they are, except screen text, whose control
+characters are removed before any output.
 
 ### Per-start flags
 
