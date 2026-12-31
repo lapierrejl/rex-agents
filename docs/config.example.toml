@@ -130,7 +130,8 @@ version = 1
 # How often a busy state-directory lock is retried.
 #lock_retry = "10ms"
 # How often polling loops look again: start-agent, wait-for, the watcher,
-# trust-dialog answers and the service commands.
+# trust-dialog answers and the service commands. A pane held by a draft or a
+# missing input box is looked at less often the longer it stays held.
 #poll = "250ms"
 # Bound on one rex-agents hook call.
 #hook_timeout = "2s"

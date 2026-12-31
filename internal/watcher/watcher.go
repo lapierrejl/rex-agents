@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/lapierrejl/rex-agents/internal/app"
@@ -16,6 +17,9 @@ import (
 	"github.com/lapierrejl/rex-agents/internal/deliver"
 	"github.com/lapierrejl/rex-agents/internal/store"
 )
+
+// maxHeldWait is the longest a held pane waits for its next look.
+const maxHeldWait = 4 * time.Second
 
 type Options struct {
 	Backend backend.Backend
@@ -45,7 +49,8 @@ type Options struct {
 	// a dialog the config says to answer and reports whether it did.
 	Dialogs func(context.Context, backend.PaneRef) (bool, error)
 
-	// Poll is how often a pane held by a typed draft is looked at again.
+	// Poll is how soon a pane held by the draft guard is first looked at again;
+	// each look that finds it still held doubles the wait, up to maxHeldWait.
 	// PruneEvery is timing.prune. ReconnectMin and ReconnectMax bound the
 	// backoff after Rex goes away. ErrorRetry is the pause before a pane is
 	// tried again after a store or backend error. ShutdownGrace is how long a
@@ -301,6 +306,7 @@ func (w *Watcher) closed(ctx context.Context, ref backend.PaneRef) {
 	}
 }
 
+// kick looks at the pane at once: something about it may have changed.
 func (w *Watcher) kick(ref backend.PaneRef) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -315,15 +321,16 @@ func (w *Watcher) kick(ref backend.PaneRef) {
 		w.wg.Add(1)
 		go wk.loop()
 	}
-	wk.kick()
+	wk.changed.Store(true)
+	wk.signal()
 }
 
-// retire ends a worker that has nothing left to do, unless a kick came in
-// meanwhile. It is checked under the lock kick takes, so none is lost.
+// retire ends a worker that has nothing left to do: no kick came in meanwhile
+// and no timer is set. It is checked under the lock kick takes, so none is lost.
 func (w *Watcher) retire(k *worker) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if len(k.wake) > 0 {
+	if len(k.wake) > 0 || k.armed() {
 		return false
 	}
 	if w.workers[k.ref.Key()] == k {
@@ -349,9 +356,15 @@ type worker struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wake   chan struct{}
+	// changed: a kick, not a timer, asked for the next pass.
+	changed atomic.Bool
+	// held is the wait the last pass set for a held pane, else 0. Only loop's
+	// goroutine uses it.
+	held time.Duration
 
 	mu    sync.Mutex
 	timer clock.Timer
+	due   time.Time
 }
 
 func newWorker(w *Watcher, ref backend.PaneRef) *worker {
@@ -359,7 +372,7 @@ func newWorker(w *Watcher, ref backend.PaneRef) *worker {
 	return &worker{w: w, ref: ref, ctx: ctx, cancel: cancel, wake: make(chan struct{}, 1)}
 }
 
-func (k *worker) kick() {
+func (k *worker) signal() {
 	select {
 	case k.wake <- struct{}{}:
 	default:
@@ -368,28 +381,44 @@ func (k *worker) kick() {
 
 func (k *worker) stop() {
 	k.cancel()
-	k.mu.Lock()
-	if k.timer != nil {
-		k.timer.Stop()
-	}
-	k.mu.Unlock()
+	k.disarm()
 }
 
-// arm replaces the pane's pending timer with one that wakes it at t. The timer
-// goes through the watcher, so it still works after the worker has retired.
+func (k *worker) disarm() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.timer != nil {
+		k.timer.Stop()
+		k.timer = nil
+	}
+}
+
+func (k *worker) armed() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.timer != nil
+}
+
+// arm sets the pane's one timer to wake it at t, unless it is already set to
+// wake it sooner.
 func (k *worker) arm(t time.Time) {
 	clk := k.w.o.Clock
 	d := max(t.Sub(clk.Now()), 0)
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.timer != nil {
+		if !t.Before(k.due) {
+			return
+		}
 		k.timer.Stop()
 	}
-	k.timer = clk.AfterFunc(d, func() { k.w.kick(k.ref) })
+	k.due = t
+	k.timer = clk.AfterFunc(d, k.signal)
 }
 
 func (k *worker) loop() {
 	defer k.w.wg.Done()
+	defer k.disarm()
 	for {
 		select {
 		case <-k.ctx.Done():
@@ -397,6 +426,11 @@ func (k *worker) loop() {
 		case <-k.w.run.Done():
 			return
 		case <-k.wake:
+		}
+		// This pass sets the next look afresh.
+		k.disarm()
+		if k.changed.Swap(false) {
+			k.held = 0
 		}
 		k.dialogs()
 		k.settle()
@@ -427,6 +461,8 @@ func (k *worker) dialogs() {
 // time to look again. A stop that arrives mid-step lets that step finish.
 func (k *worker) settle() {
 	o := k.w.o
+	last := k.held
+	k.held = 0
 	for k.ctx.Err() == nil && k.w.run.Err() == nil {
 		more, err := k.w.pending(k.ctx, k.ref)
 		if err != nil {
@@ -453,9 +489,20 @@ func (k *worker) settle() {
 		}
 		switch {
 		case out.Acted:
+			last = 0
 			continue
 		case out.Held:
-			k.arm(o.Clock.Now().Add(o.Poll))
+			wait := o.Poll
+			if last > 0 {
+				wait = max(o.Poll, min(2*last, maxHeldWait))
+			}
+			k.held = wait
+			at := o.Clock.Now().Add(wait)
+			// A delivering entry's stall check is not put off by the backoff.
+			if !out.Recheck.IsZero() && out.Recheck.Before(at) {
+				at = out.Recheck
+			}
+			k.arm(at)
 		case !out.Recheck.IsZero():
 			k.arm(out.Recheck)
 		}

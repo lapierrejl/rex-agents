@@ -1068,7 +1068,7 @@ tables below give the meaning.
 | `timing.interrupt_timeout` | How long `interrupt` waits for the agent to rest after its interrupt key. |
 | `timing.store_rescan` | How often the watcher rescans the state directory, as a backstop to file notices. |
 | `timing.lock_retry` | How often a busy state-directory lock is retried. |
-| `timing.poll` | How often polling loops look again: `start-agent`, `wait-for`, the watcher, trust-dialog answers and the service commands. |
+| `timing.poll` | How often polling loops look again: `start-agent`, `wait-for`, the watcher, trust-dialog answers and the service commands. The watcher looks at a pane held by a draft, or by a missing input box, after this long, then doubles the wait up to 4 s until something about the pane changes. |
 | `timing.hook_timeout` | The bound on one `rex-agents hook` call. |
 | `timing.prune` | How often the watcher removes the files of closed panes. |
 | `timing.shutdown_grace` | How long a stopping watcher lets a typing in flight finish. |

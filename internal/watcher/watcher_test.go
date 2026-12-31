@@ -1075,3 +1075,188 @@ func TestNothingIsTypedWhenNoInputBoxIsFound(t *testing.T) {
 		t.Fatalf("typed %q with no input box found", got)
 	}
 }
+
+// heldAt waits for the held pane's next look to be set wait from now.
+func (r *rig) heldAt(wait time.Duration) {
+	r.t.Helper()
+	at := r.clk.Now().Add(wait)
+	eventually(r.t, fmt.Sprintf("the next look in %s", wait), func() bool { return r.clk.HasTimerAt(at) })
+}
+
+func TestAHeldPaneIsLookedAtLessAndLessOften(t *testing.T) {
+	r := newRig(t)
+	r.be.SetScreen(p1, screen(t, "claude_typed.vt"))
+	r.start()
+	r.enqueue(p1, "do the thing")
+	quiet()
+	poll := r.cfg.Timing.Poll.Std()
+	r.heldAt(poll)
+
+	wait := poll
+	for _, next := range []time.Duration{2 * poll, 4 * poll, 8 * poll, 16 * poll, 16 * poll} {
+		calls := r.be.statusCount()
+		r.advance(wait)
+		r.heldAt(next)
+		if n := r.be.statusCount() - calls; n != 1 {
+			t.Fatalf("a held pass read the status %d times, want 1", n)
+		}
+		wait = next
+	}
+
+	// An event looks at once and starts the waits again.
+	calls := r.be.statusCount()
+	r.be.emit(backend.Event{Kind: backend.StatusChanged, Pane: p1})
+	r.heldAt(poll)
+	if r.be.statusCount() == calls {
+		t.Fatal("the event did not look at the pane")
+	}
+	r.advance(poll)
+	r.heldAt(2 * poll)
+
+	r.be.SetScreen(p1, screen(t, "claude_ready.vt"))
+	r.be.emit(backend.Event{Kind: backend.StatusChanged, Pane: p1})
+	eventually(t, "typed once the draft is gone", func() bool { return len(r.typed(p1)) == 1 })
+}
+
+func TestBackingOffDoesNotDelayAStall(t *testing.T) {
+	r := newRig(t)
+	r.start()
+	r.enqueue(p1, "do the thing")
+	eventually(t, "typed", func() bool { return len(r.typed(p1)) == 1 })
+	stallAt := r.clk.Now().Add(r.cfg.Timing.StallWindow.Std())
+	r.be.SetScreen(p1, screen(t, "claude_typed.vt"))
+	r.advance(r.cfg.Timing.SubmitDelay.Std())
+	poll := r.cfg.Timing.Poll.Std()
+	for _, wait := range []time.Duration{poll, 2 * poll, 4 * poll, 8 * poll} {
+		r.heldAt(wait)
+		r.advance(wait)
+	}
+	eventually(t, "a look when the stall window ends", func() bool { return r.clk.HasTimerAt(stallAt) })
+}
+
+func TestATypingStartsTheHeldWaitsAgain(t *testing.T) {
+	r := newRig(t)
+	r.be.SetScreen(p1, screen(t, "claude_typed.vt"))
+	r.start()
+	r.enqueue(p1, "do the thing")
+	quiet()
+	poll := r.cfg.Timing.Poll.Std()
+	r.heldAt(poll)
+	r.advance(poll)
+	r.heldAt(2 * poll)
+	// The draft goes with no event, then another is begun during the submit.
+	r.be.SetScreen(p1, screen(t, "claude_ready.vt"))
+	r.advance(2 * poll)
+	eventually(t, "typed", func() bool { return len(r.typed(p1)) == 1 })
+	r.be.SetScreen(p1, screen(t, "claude_typed.vt"))
+	r.advance(r.cfg.Timing.SubmitDelay.Std())
+	r.heldAt(poll)
+}
+
+// heldPane starts a watcher on a pane whose draft holds a queued entry, with
+// dialogs as its look for a dialog when not nil.
+func heldPane(t *testing.T, dialogs func(context.Context, backend.PaneRef) (bool, error)) *rig {
+	t.Helper()
+	r := newRig(t)
+	if dialogs != nil {
+		o := r.opts()
+		o.Dialogs = dialogs
+		r.w = watcher.New(o)
+	}
+	r.be.SetScreen(p1, screen(t, "claude_typed.vt"))
+	r.start()
+	r.enqueue(p1, "do the thing")
+	quiet()
+	r.heldAt(r.cfg.Timing.Poll.Std())
+	return r
+}
+
+// run moves the clock in small steps, so that timers due at different times
+// each get their own look.
+func (r *rig) run(d time.Duration) {
+	for ; d > 0; d -= 10 * time.Millisecond {
+		r.advance(10 * time.Millisecond)
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestEventsOnAHeldPaneDoNotAddLooks(t *testing.T) {
+	r := heldPane(t, nil)
+	for range 5 {
+		r.run(70 * time.Millisecond)
+		r.be.emit(backend.Event{Kind: backend.StatusChanged, Pane: p1})
+		time.Sleep(5 * time.Millisecond)
+	}
+	r.run(8 * time.Second)
+	calls := r.be.statusCount()
+	r.run(16 * time.Second)
+	if n := r.be.statusCount() - calls; n != 4 {
+		t.Fatalf("%d looks in 16 s, want 4", n)
+	}
+}
+
+func TestAnEventDuringAPassStartsTheHeldWaitsAgain(t *testing.T) {
+	var block atomic.Bool
+	entered, release := make(chan struct{}), make(chan struct{})
+	r := heldPane(t, func(context.Context, backend.PaneRef) (bool, error) {
+		if block.CompareAndSwap(true, false) {
+			entered <- struct{}{}
+			<-release
+		}
+		return false, nil
+	})
+	r.advance(100 * time.Millisecond)
+	calls := r.be.statusCount()
+	block.Store(true)
+	r.be.emit(backend.Event{Kind: backend.StatusChanged, Pane: p1})
+	<-entered
+	r.be.emit(backend.Event{Kind: backend.StatusChanged, Pane: p1})
+	quiet()
+	close(release)
+	eventually(t, "both looks", func() bool { return r.be.statusCount() == calls+2 })
+	quiet()
+	poll := r.cfg.Timing.Poll.Std()
+	if !r.clk.HasTimerAt(r.clk.Now().Add(poll)) {
+		t.Fatalf("the look for the second event did not wait %s", poll)
+	}
+}
+
+func TestAHeldWaitDoesNotPutOffTheDialogRetry(t *testing.T) {
+	r := heldPane(t, func(_ context.Context, p backend.PaneRef) (bool, error) {
+		if p != p1 {
+			return false, nil
+		}
+		return false, errors.New("rex is busy")
+	})
+	poll, retry := r.cfg.Timing.Poll.Std(), r.cfg.Timing.ErrorRetry.Std()
+	for _, next := range []time.Duration{2 * poll, 4 * poll} {
+		r.advance(next / 2)
+		r.heldAt(next)
+	}
+	r.advance(4 * poll)
+	// The held wait is now 8 polls, longer than the retry.
+	r.heldAt(retry)
+}
+
+func TestAHeldPanesWorkerEndsWithItsWork(t *testing.T) {
+	for name, end := range map[string]func(*rig){
+		"queue emptied": func(r *rig) {
+			es, _ := r.queue.List(bg, p1)
+			if _, _, err := r.queue.Remove(bg, es[0].ID, store.Removed, r.clk.Now()); err != nil {
+				r.t.Fatal(err)
+			}
+			r.changes <- p1
+		},
+		"pane closed": func(r *rig) { r.be.emit(backend.Event{Kind: backend.PaneClosed, Pane: p1}) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := heldPane(t, nil)
+			at := r.clk.Now().Add(r.cfg.Timing.Poll.Std())
+			if r.w.Workers() != 1 {
+				t.Fatalf("%d workers while held, want 1", r.w.Workers())
+			}
+			end(r)
+			eventually(t, "no worker and no look set", func() bool { return r.w.Workers() == 0 && !r.clk.HasTimerAt(at) })
+		})
+	}
+}

@@ -302,6 +302,10 @@ Rules, each a table-driven test:
   is `Step` plus advice: whether to decide again at once, when to look again,
   and whether the draft guard is holding text back. The audit line records
   `Submitted`.
+  A held pane is looked at again after `timing.poll`, and each look that still
+  finds it held doubles the wait, up to 4 s; a delivering entry's stall check
+  comes no later for it. A status event, a store change or a resync looks at
+  once and starts the waits again, as does a look that does not find it held.
   A wake line that is typed but not submitted stays in the input box. For an
   adapter with a draft guard (Claude, Codex, omp) that holds the next
   typing; for a pane with no adapter the guard does not exist, so the next wake
@@ -885,7 +889,7 @@ flags = ["--auto-approve"]
   closed while the watcher was down is found. A pane is treated as closed only
   once a full listing succeeds and lacks it. A store or backend error on one
   pane is retried after `timing.error_retry`. A pane has a worker only while it
-  has something to deliver.
+  has something to deliver or a later look set, and it has one timer.
 - **Hooks** (turn marks and in-turn notice), each guarded on `$REX_BLOCK` and added beside any
   hooks already there, never replacing them:
   - Claude: `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop` in `~/.claude/settings.json` →

@@ -105,7 +105,7 @@ func TestDraftHintHoldsOnlyWhereAnInputBoxRuleFindsNoBox(t *testing.T) {
 		{"rule finds no box", registry(t), true},
 		{"no usable rule", unguarded, false},
 	} {
-		generic, draft, err := DraftHint(ctx, be, tc.reg, pane)
+		generic, draft, err := DraftHint(ctx, be, tc.reg, pane, &backend.StatusRecord{App: "claude-code", State: "idle", OwnerPID: 7})
 		if err != nil || generic || draft != tc.draft {
 			t.Errorf("%s: generic %v, draft %v, %v; want draft %v", tc.name, generic, draft, err, tc.draft)
 		}

@@ -98,7 +98,8 @@ type Deliverer struct {
 	Self     string
 	Machines Machines
 
-	Hints  func(context.Context, backend.PaneRef) (Hints, error)
+	// Hints reads the screen of a pane reporting the given record.
+	Hints  func(context.Context, backend.PaneRef, *backend.StatusRecord) (Hints, error)
 	Submit Submit
 	// Audit gets the context of the typing with its cancellation removed: a
 	// typing that happened is always recorded.
@@ -134,27 +135,33 @@ type seen struct {
 // A pane's first read counts as a change at its UpdatedAt, as Since does: a
 // watcher that restarts must still see a turn that ended while it was down.
 func (d *Deliverer) snapshot(ctx context.Context, p backend.PaneRef) (core.Snapshot, error) {
+	s, _, err := d.read(ctx, p)
+	return s, err
+}
+
+// read is snapshot with the record it read.
+func (d *Deliverer) read(ctx context.Context, p backend.PaneRef) (core.Snapshot, *backend.StatusRecord, error) {
 	rec, err := d.Backend.Status(ctx, p)
 	if err != nil {
-		return core.Snapshot{}, err
+		return core.Snapshot{}, nil, err
 	}
 	// Foreground is a call to Rex: make it before taking the lock, so one slow
 	// pane never holds up the others.
 	var pid int
 	if rec != nil {
 		if pid, _, err = d.Backend.Foreground(ctx, p); err != nil {
-			return core.Snapshot{}, err
+			return core.Snapshot{}, nil, err
 		}
 	}
 	marks, err := d.Marks.Get(ctx, p)
 	if err != nil {
-		return core.Snapshot{}, err
+		return core.Snapshot{}, nil, err
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if rec == nil {
 		delete(d.seen, p.Key())
-		return core.Snapshot{State: core.Unknown}, nil
+		return core.Snapshot{State: core.Unknown}, nil, nil
 	}
 	if d.seen == nil {
 		d.seen = map[backend.PaneKey]seen{}
@@ -174,7 +181,7 @@ func (d *Deliverer) snapshot(ctx context.Context, p backend.PaneRef) (core.Snaps
 		State: core.State(rec.State), Kind: rec.Kind,
 		Since: s.since, UpdatedAt: rec.UpdatedAt, ChangedAt: s.changedAt,
 		OwnerMatches: rec.OwnedBy(pid),
-	}, marks), nil
+	}, marks), rec, nil
 }
 
 // Observe takes the record a status event carries, so a turn that starts and
@@ -215,8 +222,9 @@ func (d *Deliverer) ForgetEvents() {
 
 func (d *Deliverer) view(ctx context.Context, p backend.PaneRef) (core.PaneView, error) {
 	var v core.PaneView
+	var rec *backend.StatusRecord
 	var err error
-	if v.Status, err = d.snapshot(ctx, p); err != nil {
+	if v.Status, rec, err = d.read(ctx, p); err != nil {
 		return v, err
 	}
 	if v.Queue, err = d.Queue.List(ctx, p); err != nil {
@@ -228,7 +236,7 @@ func (d *Deliverer) view(ctx context.Context, p backend.PaneRef) (core.PaneView,
 	if v.Marks, err = d.Marks.Get(ctx, p); err != nil {
 		return v, err
 	}
-	h, err := d.Hints(ctx, p)
+	h, err := d.Hints(ctx, p, rec)
 	if err != nil {
 		return v, err
 	}
