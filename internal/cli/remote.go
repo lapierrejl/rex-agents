@@ -137,7 +137,7 @@ func (d Deps) viaOutbox(cmd *cobra.Command, args []string) send {
 		var notHeld *outbox.NotHeldError
 		switch {
 		case errors.As(err, &notHeld):
-			return &ExitError{ExitUnknown, fmt.Sprintf("no reply from %s; %v", to.Name, err)}
+			return &ExitError{ExitUnknown, oneLine(fmt.Sprintf("no reply from %s; %v", to.Name, err))}
 		case errors.Is(err, store.ErrOutboxFull):
 			return &ExitError{ExitFailed, fmt.Sprintf("cannot hold mail for %s: %v", to.Name, err)}
 		case err != nil:
@@ -162,8 +162,12 @@ func byIDNote(f store.HeldFor) string {
 
 // printReply prints what the command printed on host and exits as it did.
 func printReply(cmd *cobra.Command, host string, reply remote.Reply) error {
-	fmt.Fprint(cmd.OutOrStdout(), reply.Stdout)
-	fmt.Fprint(cmd.ErrOrStderr(), reply.Stderr)
+	stdout := reply.Stdout
+	if asJSON, _ := cmd.Flags().GetBool("json"); !asJSON {
+		stdout = eachLine(stdout, bodyLine)
+	}
+	fmt.Fprint(cmd.OutOrStdout(), stdout)
+	fmt.Fprint(cmd.ErrOrStderr(), eachLine(reply.Stderr, bodyLine))
 	if reply.Truncated {
 		fmt.Fprintf(cmd.ErrOrStderr(), "rex-agents: the reply from %s was cut at its limits.remote_reply_bytes\n", host)
 	}
@@ -211,10 +215,10 @@ func callErr(e *remote.CallError) error {
 	case remote.NoReply:
 		var noReply *remote.NoReplyError
 		if errors.As(e.Err, &noReply) {
-			return &ExitError{ExitFailed, noReply.Error()}
+			return &ExitError{ExitFailed, oneLine(noReply.Error())}
 		}
 	}
-	return &ExitError{ExitFailed, fmt.Sprintf("no reply from %s: %v", e.Host, e.Err)}
+	return &ExitError{ExitFailed, oneLine(fmt.Sprintf("no reply from %s: %v", e.Host, e.Err))}
 }
 
 // forwardArgv is the caller's own command line as cobra parsed it, with -w

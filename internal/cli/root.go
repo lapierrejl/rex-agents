@@ -116,11 +116,11 @@ func Report(err error, stderr io.Writer) int {
 	var x *ExitError
 	if errors.As(err, &x) {
 		if x.Msg != "" {
-			fmt.Fprintln(stderr, "rex-agents:", x.Msg)
+			fmt.Fprintln(stderr, "rex-agents:", eachLine(x.Msg, bodyLine))
 		}
 		return x.Code
 	}
-	fmt.Fprintln(stderr, "rex-agents:", err)
+	fmt.Fprintln(stderr, "rex-agents:", eachLine(err.Error(), bodyLine))
 	return ExitFailed
 }
 

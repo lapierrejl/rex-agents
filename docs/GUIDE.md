@@ -298,6 +298,10 @@ pane know their own pane from `$REX_BLOCK`.
 
 Every listing takes `--json`.
 
+In text output, control and formatting characters in pane text, labels and
+replies from other machines are printed as spaces. `--json` keeps them. Control
+characters are removed from screen text in every output form.
+
 After `interrupt` with no PROMPT, entries already queued for the agent and its
 mail wake line are typed once it rests: it does not hold an agent whose queue
 is not empty. With PROMPT, PROMPT is typed before them. Unread mail stays unread, and `interrupt` does

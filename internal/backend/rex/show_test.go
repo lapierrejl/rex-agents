@@ -38,6 +38,9 @@ func (s *showRex) Run(_ context.Context, _ string, args ...string) ([]byte, erro
 		for id, answer := range s.answers {
 			if strings.Contains(args[3], `"client_id":"`+id+`"`) {
 				s.asked = append(s.asked, id)
+				if answer == stopped {
+					return nil, &StoppedError{Args: args, After: time.Second, Cause: context.DeadlineExceeded}
+				}
 				if answer == "" {
 					return []byte(`{}`), nil
 				}
@@ -48,6 +51,9 @@ func (s *showRex) Run(_ context.Context, _ string, args ...string) ([]byte, erro
 	}
 	return nil, fmt.Errorf("unexpected %q", args)
 }
+
+// stopped is an answer that never comes: the call is ended at its timeout.
+const stopped = "stopped"
 
 func client(id, transport, node, label, state string) string {
 	return fmt.Sprintf(`{"client_id":%q,"connection_state":%q,"info":{"kind":"app","label":%q,"platform":"macos","version":"1.0.1"},"principal":{"transport":%q,"node":%q}}`,
@@ -100,6 +106,10 @@ func TestShow(t *testing.T) {
 			clients: []string{client("one", "unix", "", "mac", ""), client("two", "unix", "", "mac", "")},
 			answers: map[string]string{"one": "Error: the client did not answer (status=504 code=timeout)", "two": ""}, asked: []string{"one"},
 			want: "code=timeout"},
+		{name: "a call that times out, without its command line",
+			clients: []string{client("one", "unix", "", "mac", "")},
+			answers: map[string]string{"one": stopped}, asked: []string{"one"},
+			want: "the Rex app did not switch: it did not answer"},
 		{name: "rex ended with nothing to say",
 			clients: []string{client("one", "unix", "", "mac", "")},
 			answers: map[string]string{"one": "\n"}, asked: []string{"one"},

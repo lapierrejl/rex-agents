@@ -27,7 +27,7 @@ func forwardSSHAgentCmd(get getter) *cobra.Command {
 			host, _ := cmd.Flags().GetString("host")
 			req := app.ForwardRequest{Host: host, Pane: pane, Agent: agent, Stdin: cmd.InOrStdin(), Stdout: cmd.OutOrStdout(), Stderr: cmd.ErrOrStderr()}
 			code, err := d.ForwardSSHAgent.Run(cmd.Context(), req, func(to, session string) {
-				fmt.Fprintf(cmd.ErrOrStderr(), "rex-agents: session %s on %s can use this machine's SSH agent until this stops (Ctrl-C)\n", session, to)
+				fmt.Fprintf(cmd.ErrOrStderr(), "rex-agents: session %s on %s can use this machine's SSH agent until this stops (Ctrl-C)\n", oneLine(session), oneLine(to))
 			})
 			switch {
 			case errors.Is(err, remote.ErrReservedHost):
@@ -75,7 +75,7 @@ func (d Deps) startLending(cmd *cobra.Command, args []string) send {
 		if err := printReply(cmd, to.Name, reply); err != nil || out.Lent == nil {
 			return err
 		}
-		fmt.Fprintln(cmd.ErrOrStderr(), "rex-agents:", lentLine(to.Name, out.Start.Session, *out.Lent))
+		fmt.Fprintln(cmd.ErrOrStderr(), "rex-agents:", oneLine(lentLine(to.Name, out.Start.Session, *out.Lent)))
 		return nil
 	}
 }

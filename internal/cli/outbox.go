@@ -43,7 +43,7 @@ func outboxLsCmd(get getter) *cobra.Command {
 			tw := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
 			fmt.Fprintln(tw, "HOST\tHOST ID\tID\tTARGET\tHELD\tATTEMPTS\tSUBJECT\tLAST ERROR")
 			for _, r := range rows {
-				fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n", r.Host, cmp.Or(r.HostID, "-"), r.ID, oneLine(r.Target), ago(now.Sub(r.HeldAt)), r.Attempts,
+				fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n", oneLine(r.Host), cmp.Or(oneLine(r.HostID), "-"), r.ID, oneLine(r.Target), ago(now.Sub(r.HeldAt)), r.Attempts,
 					clip(oneLine(r.Subject), 40), clip(oneLine(r.LastError), 60))
 			}
 			return tw.Flush()

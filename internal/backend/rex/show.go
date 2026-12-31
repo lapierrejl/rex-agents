@@ -51,6 +51,9 @@ func (b *Backend) Show(ctx context.Context, p backend.PaneRef, tabID string, wai
 		// One app holds several connections and only one has the window. Any
 		// other failure, a timeout included, may follow a switch that happened.
 		if !strings.Contains(err.Error(), "code=not_supported") {
+			if errors.Is(err, context.DeadlineExceeded) {
+				return errors.New("the Rex app did not switch: it did not answer")
+			}
 			var x *ExitError
 			if errors.As(err, &x) {
 				// Without the command line, which would bury Rex's words.

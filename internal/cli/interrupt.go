@@ -80,9 +80,9 @@ func interruptErr(err error) error {
 	var notQueued *app.NotQueued
 	switch {
 	case errors.As(err, &refusal):
-		return &ExitError{ExitFailed, "nothing was pressed: " + refusal.Error()}
+		return &ExitError{ExitFailed, "nothing was pressed: " + oneLine(refusal.Error())}
 	case errors.As(err, &t):
-		return &ExitError{ExitTimeout, t.Msg}
+		return &ExitError{ExitTimeout, oneLine(t.Msg)}
 	case errors.As(err, &notQueued):
 		return &ExitError{ExitStopped, notQueued.Error()}
 	}

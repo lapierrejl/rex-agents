@@ -86,7 +86,7 @@ func ParseVT(s string) backend.Screen {
 				// written with a plain one.
 				r = ' '
 			}
-			if r >= ' ' {
+			if r >= ' ' && (r < 0x80 || r > 0x9f) {
 				put(backend.Cell{Rune: r, Dim: st.dim, Fg: st.fg})
 			}
 		}
