@@ -162,7 +162,7 @@ type PaneView struct {
     Queue    []Entry       // in order
     Mail     MailSummary   // unread items only
     Marks    Marks         // LastTypedAt, NoticeMark, LastWakeAt, ReleasedAt, StartedAt (start-agent), TrustTried, TurnEndedAt, TurnStartedAt (hooks)
-    Draft    bool          // adapter saw typed (non-dim) text in the input box
+    Draft    bool          // adapter saw typed (non-dim) text in the input box, or no box where it should be
     Generic  bool          // the pane's program has no adapter
 }
 type Decision struct {
@@ -274,7 +274,9 @@ Rules, each a table-driven test:
   agents, so text found there is the agent's own interrupted prompt. With no
   `clear_input_keys` the text stays, and the prompt waits behind it. With no
   prompt the box is left as it is.
-- **Draft.** Nothing is typed while the input box holds typed text.
+- **Draft.** Nothing is typed while the input box holds typed text, or while
+  an adapter with an input-box rule (`screen.prompt_line`, and `faint_input` or
+  `placeholder_colors`) finds no line matching it.
   Rex gives no "human pressed a key" signal, so this is the only draft guard.
   The adapter reads the line matching `screen.prompt_line`, plus the indented
   lines below it that match `screen.input_continue` (a draft may start on its
@@ -298,7 +300,8 @@ Rules, each a table-driven test:
   **`Step` blocks for `SubmitDelay`**, so the watcher runs it per pane
   without one pane's wait delaying another. The watcher calls `Advance`, which
   is `Step` plus advice: whether to decide again at once, when to look again,
-  and whether a draft is holding text back. The audit line records `Submitted`.
+  and whether the draft guard is holding text back. The audit line records
+  `Submitted`.
   A wake line that is typed but not submitted stays in the input box. For an
   adapter with a draft guard (Claude, Codex, omp) that holds the next
   typing; for a pane with no adapter the guard does not exist, so the next wake

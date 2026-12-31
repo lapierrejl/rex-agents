@@ -323,10 +323,11 @@ line, so the work it stopped is not started again.
 which means `error`. `states.aliases` sets both.
 
 Nothing is typed while the input box holds a draft: text that a person typed
-and did not send. A queued entry that was typed but not taken within
-`timing.stall_window` becomes `stalled`. A stalled entry is never typed again,
-and it holds back the queue behind it. Its queuer gets mail about it, and you
-release it with `queue rm`.
+and did not send. It is also not typed while no input box is found on the
+screen of a harness whose config says how to read one. A queued entry that was
+typed but not taken within `timing.stall_window` becomes `stalled`. A stalled
+entry is never typed again, and it holds back the queue behind it. Its queuer
+gets mail about it, and you release it with `queue rm`.
 
 ### Waiting for a queued prompt
 
@@ -1326,6 +1327,7 @@ Run `rex-agents doctor` first. It checks this machine and the connection to each
 | You stopped a Rex server to test held mail, and it answers again seconds later | A service manager keeps the Rex server running: on macOS a launchd job restarted it about 12 s after `rex server stop`. Stopping it does not last. | To make a machine unreachable, take it off the network. |
 | git in an agent on the other machine hangs on `Enter passphrase`, or fails with `Permission denied (publickey)` | Each Rex terminal has its own `SSH_AUTH_SOCK`. It leads to the SSH agent of the machine that the Rex server runs on, so a remote agent's git uses that machine's agent and keys. | Load a key in that machine's SSH agent, or use an HTTPS credential there. Or lend it this machine's agent with `rex-agents forward-ssh-agent --host HOST` ([Lending this machine's SSH agent](#lending-this-machines-ssh-agent)); every program in that session can then use your keys. |
 | `ssh-add -l` fails in every Rex terminal, new ones included, with `Error connecting to agent: No such file or directory`, often after Rex Server updated itself | Each terminal's `SSH_AUTH_SOCK` leads to a per-session socket that no longer exists, while the machine's own SSH agent still runs. A restart of the Rex app does not fix it. | In the terminal, on macOS run `export SSH_AUTH_SOCK=$(launchctl getenv SSH_AUTH_SOCK)`; on Linux run `export SSH_AUTH_SOCK=$(systemctl --user show-environment \| sed -n 's/^SSH_AUTH_SOCK=//p')`. `rex-agents doctor` reports this as `ssh-agent`. |
+| A queued prompt stays `waiting` and mail gives no wake, though the agent is at rest | No input box was found on the pane's screen, so nothing is typed. | Run `rex-agents peek-input -w PANE`: it says `no input box found`. Bring the harness back to its input box. |
 | A queued prompt sits in the input box and `queue ls` says `stalled` | The agent did not take it within `timing.stall_window`. | Look at the pane with `capture-pane`. Send or clear the text in the pane, then run `queue rm ID` to let the queue continue. |
 | Nothing is delivered, and `service status` says `not installed` or inactive | The watcher is not running. | Run `rex-agents service install`, then `rex-agents service start`. |
 | Nothing is delivered to a Claude, Codex or omp agent while it runs a background command | Without the turn-end hook, it still reports `working`. | Install its hooks (section 2). |

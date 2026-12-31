@@ -124,7 +124,8 @@ func PeekInput(ctx context.Context, be backend.Backend, adapters *agent.Registry
 
 // DraftHint is what delivery needs to know of a pane's input box: generic
 // when no adapter reads the pane, so there is no draft guard, and draft when
-// the input box holds typed text.
+// the input box holds typed text, or the adapter has an input-box rule and the
+// screen shows no box.
 func DraftHint(ctx context.Context, be backend.Backend, adapters *agent.Registry, ref backend.PaneRef) (generic, draft bool, err error) {
 	a, adapted, _, err := AdapterFor(ctx, be, adapters, ref)
 	if err != nil || !adapted {
@@ -135,7 +136,7 @@ func DraftHint(ctx context.Context, be backend.Backend, adapters *agent.Registry
 		return false, false, err
 	}
 	typed, _, ok := a.InputBox(s)
-	return false, ok && typed != "", nil
+	return false, a.HasInputBox() && (!ok || typed != ""), nil
 }
 
 // ScreenBlocked reports whether the pane shows a screen a submit must not go

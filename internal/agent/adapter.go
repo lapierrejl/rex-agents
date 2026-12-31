@@ -176,18 +176,23 @@ func (h *Adapter) State(rec *backend.StatusRecord, s backend.Screen) core.State 
 	return core.State(rec.State)
 }
 
+// HasInputBox reports whether the config says how to read the input box:
+// prompt_line, and faint_input or placeholder_colors.
+func (h *Adapter) HasInputBox() bool {
+	return h.screens.PromptLine != nil && (h.faintInput || len(h.placeholderColors) > 0)
+}
+
 // InputBox reads the last line that matches screens.prompt_line, and the
 // lines directly below it that screens.input_continue matches (a draft whose
 // first line is empty has its text there), and tells typed text from the
 // harness's suggestion or placeholder. Fail safe: only faint cells (when
 // faint_input) and cells in a listed placeholder colour are not typed text,
 // so anything else, including a colour from another theme, reads as typed and
-// holds delivery. Without prompt_line and one of those rules there is no
-// input box.
+// holds delivery. ok is false when no line matches or HasInputBox is false.
 func (h *Adapter) InputBox(s backend.Screen) (string, string, bool) {
 	sc := h.screens
 	colours := h.placeholderColors
-	if sc.PromptLine == nil || !(h.faintInput || len(colours) > 0) {
+	if !h.HasInputBox() {
 		return "", "", false
 	}
 	suggestion := func(c backend.Cell) bool {

@@ -82,3 +82,32 @@ func TestPeekInputReadsTheInputBoxOfAnAdaptedPane(t *testing.T) {
 		t.Fatalf("no adapter: %v", err)
 	}
 }
+
+func TestDraftHintHoldsOnlyWhereAnInputBoxRuleFindsNoBox(t *testing.T) {
+	ctx := context.Background()
+	noRule := config.Defaults()
+	claude := noRule.Agents["claude"]
+	claude.Screen.FaintInput = false
+	noRule.Agents["claude"] = claude
+	unguarded, err := agent.NewRegistry(noRule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	be := fake.New()
+	be.AddPane(pane, "worker", 7)
+	be.SetStatus(pane, &backend.StatusRecord{App: "claude-code", State: "idle", OwnerPID: 7})
+	be.SetScreen(pane, rex.ParseVT("no prompt here\r\n"))
+	for _, tc := range []struct {
+		name  string
+		reg   *agent.Registry
+		draft bool
+	}{
+		{"rule finds no box", registry(t), true},
+		{"no usable rule", unguarded, false},
+	} {
+		generic, draft, err := DraftHint(ctx, be, tc.reg, pane)
+		if err != nil || generic || draft != tc.draft {
+			t.Errorf("%s: generic %v, draft %v, %v; want draft %v", tc.name, generic, draft, err, tc.draft)
+		}
+	}
+}

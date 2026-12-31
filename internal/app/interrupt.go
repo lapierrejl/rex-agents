@@ -132,8 +132,7 @@ func (in Interrupter) stop(ctx context.Context, ref backend.PaneRef) (core.State
 }
 
 // clearBox presses the agent's clear-input keys if its input box holds text.
-// A box the adapter cannot find counts as empty, as it does for the draft
-// guard.
+// A box the adapter cannot find counts as empty: no keys are pressed blind.
 func (in Interrupter) clearBox(ctx context.Context, ref backend.PaneRef) (Box, string, error) {
 	ps, err := in.Reader.Inspect(ctx, ref)
 	if err != nil {

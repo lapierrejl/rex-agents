@@ -259,9 +259,9 @@ type Outcome struct {
 	// Recheck is when to decide again if nothing else changes; zero means
 	// nothing is pending.
 	Recheck time.Time
-	// Held is true when a typed draft in the input box holds queued or mailed
-	// text back. The pane gives no signal when the draft goes, so the caller
-	// has to look again now and then.
+	// Held is true when the draft guard holds queued or mailed text back. The
+	// pane gives no signal when a draft goes, so the caller has to look again
+	// now and then.
 	Held bool
 }
 

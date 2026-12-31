@@ -1064,3 +1064,14 @@ func TestAnEventLostInADisconnectDoesNotTakeTheNextEntry(t *testing.T) {
 		t.Fatalf("want the entry stalled: %+v", es)
 	}
 }
+
+func TestNothingIsTypedWhenNoInputBoxIsFound(t *testing.T) {
+	r := newRig(t)
+	r.be.SetScreen(p1, rex.ParseVT("no prompt here\r\n"))
+	r.start()
+	r.enqueue(p1, "do the thing")
+	quiet()
+	if got := r.typed(p1); len(got) != 0 {
+		t.Fatalf("typed %q with no input box found", got)
+	}
+}
