@@ -84,16 +84,16 @@ func TestInterruptSaysThePromptWaitsBehindTextItCannotClearAndListsTheEntriesBeh
 }
 
 // workingThenIdleOnKey sets w working, and idle once a key has been sent;
-// then runs too, once, when the agent goes idle.
+// then runs once, before w turns idle, so the command cannot overtake it.
 func (r *rig) workingThenIdleOnKey(w backend.PaneRef, then func()) {
 	r.state(w, "working", r.clock.Now())
 	r.tick = func(now time.Time) {
 		if len(r.be.SentKeys()) > 0 {
-			r.state(w, "idle", now)
 			if then != nil {
 				then()
 				then = nil
 			}
+			r.state(w, "idle", now)
 		}
 	}
 }

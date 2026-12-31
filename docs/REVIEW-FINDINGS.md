@@ -4,13 +4,6 @@ Open findings in `cmd/` and `internal/`, each confirmed by reading the code at
 v0.9.0. None has been reproduced with a failing test: write one before fixing
 it, and delete the item from this file in the PR that settles it.
 
-## Code and DESIGN.md disagree
-
-- **File modes.** Section 5 says directories `0700` and files `0600`.
-  `internal/lock/lock.go:35,38,58,61` uses `0755` and `0644`, and
-  `internal/app/watcher.go:297` creates the state dir `0755` when
-  `service install` is the first command run.
-
 ## Findings
 
 1. **The draft guard types when no prompt line is found.**
@@ -26,18 +19,6 @@ it, and delete the item from this file in the PR that settles it.
    `internal/app/inspect.go:28`) plus `Foreground`, `size` and `capture`.
    Trigger: text left in the input box while mail or a queue entry waits. Fix:
    back off the held poll and reuse the record in the hints.
-3. **One unreadable `pane.json` or `queue.json` stops queue delivery for every
-   pane.** `internal/store/file/queue.go:155-179`: `all()` returns the error,
-   and `Claim`, `Update` and `Remove` all go through it. Trigger: a pane
-   directory written by a newer version, or a corrupt file. Fix: skip and
-   report that pane.
-4. **Prune can delete a write that reported success.**
-   `internal/store/file/prune.go:94` runs `RemoveAll` while holding a lock on a
-   file inside the directory being removed. A writer that creates a fresh
-   `.lock` during the removal passes the same-file check
-   (`internal/store/file/file.go:191`) and its save is deleted. Needs a write
-   to a pane quiet for `limits.mail_keep_closed` at the moment prune runs. Fix:
-   rename the directory aside under the lock, then remove it.
 
 ## Suggestions
 

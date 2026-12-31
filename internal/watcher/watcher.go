@@ -143,7 +143,10 @@ func (w *Watcher) Run(ctx context.Context) error {
 // for one is not missed.
 func (w *Watcher) seed(ctx context.Context) error {
 	refs, err := w.o.Known(ctx)
-	if err != nil {
+	switch {
+	case errors.Is(err, store.ErrUnreadablePane):
+		w.o.Log("list the panes in the store: %v", err)
+	case err != nil:
 		return err
 	}
 	for _, ref := range refs {

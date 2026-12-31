@@ -196,7 +196,10 @@ func queueLsCmd(get getter) *cobra.Command {
 			if errors.As(err, &pane) {
 				return &ExitError{ExitFailed, err.Error()}
 			}
-			if err != nil {
+			switch {
+			case errors.Is(err, store.ErrUnreadablePane):
+				fmt.Fprintln(cmd.ErrOrStderr(), "rex-agents:", err)
+			case err != nil:
 				return err
 			}
 			rows := make([]entryRow, len(queued))
